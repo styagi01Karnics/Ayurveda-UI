@@ -352,10 +352,7 @@ function TherapistSection({
                 'Action',
               ]}
             />
-          </thead>
-
-          <tbody>
-            <tr className="border-b border-[#EFF0F6]">
+             <tr className="border-b border-[#EFF0F6]">
               <td className="px-4 py-3" />
 
               <td className="px-4 py-3">
@@ -461,6 +458,9 @@ function TherapistSection({
                 </div>
               </td>
             </tr>
+          </thead>
+          <tbody>
+           
 
             {therapists.map((therapist, index) => (
               <tr
