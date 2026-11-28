@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { RupeeInput } from '@/components/ui/RupeeInput';
 import { Select } from '@/components/ui/Select';
-import { DoctorAvailabilityFields } from '@/components/settings/DoctorAvailabilityFields';
+import { Modal } from '@/components/ui/Modal';
 import { DeleteClinicItemModal } from '@/components/settings/DeleteClinicItemModal';
 
 import {
@@ -38,6 +38,7 @@ import {
 } from '@/lib/validation/settings.schema';
 
 import type { ClinicDoctorRecord, ClinicStatus } from '@/types';
+import { DoctorAvailabilityFields } from './DoctorAvailabilityFields';
 
 const EMPTY_DOCTOR_FORM: ClinicDoctorFormValues = {
   name: '',
@@ -65,6 +66,7 @@ export function DocterManagementTab() {
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ClinicDoctorRecord | null>(null);
   const [editingDoctor, setEditingDoctor] = useState<ClinicDoctorRecord | null>(null);
+  const [doctorModalOpen, setDoctorModalOpen] = useState(false);
 
   const {
     data: doctors,
@@ -120,13 +122,15 @@ export function DocterManagementTab() {
       availabilityEndTime: '17:00',
     });
 
+    setDoctorModalOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleCancelEdit = () => {
-    setEditingDoctor(null);
-    reset(EMPTY_DOCTOR_FORM);
-  };
+  // const handleCancelEdit = () => {
+  //   setEditingDoctor(null);
+  //   setDoctorModalOpen(false);
+  //   reset(EMPTY_DOCTOR_FORM);
+  // };
 
   const onSubmit = async (values: ClinicDoctorFormValues) => {
     try {
@@ -162,6 +166,7 @@ export function DocterManagementTab() {
 
       await refreshDoctors();
       setEditingDoctor(null);
+      setDoctorModalOpen(false);
       reset(EMPTY_DOCTOR_FORM);
 
     } catch (err) {
@@ -226,28 +231,53 @@ showToast({
           </div>
           <SettingsActionButton
             label="+ Add doctor"
-            onClick={handleCancelEdit}
+            onClick={() => {
+              setEditingDoctor(null);
+              reset(EMPTY_DOCTOR_FORM);
+              setDoctorModalOpen(true);
+            }}
           />
         </div>
 
-        {/* Doctor Details Form Card */}
-        <Card className="settings-card p-6 shadow-sm">
-          <div className="mb-6 flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-[#422C23]">
-                {editingDoctor ? 'Edit Doctor Details' : 'Doctor details'}
-              </h2>
-              <p className="text-sm text-gray-500">
-                Enter the doctor's profile and fee information.
-              </p>
-            </div>
-            {editingDoctor && (
-              <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-800">
-                Editing: {formatDoctorName(editingDoctor.name)}
-              </span>
-            )}
-          </div>
-
+        {/* Doctor Details Modal */}
+        <Modal
+          open={doctorModalOpen}
+          onClose={() => {
+            setDoctorModalOpen(false);
+            setEditingDoctor(null);
+            reset(EMPTY_DOCTOR_FORM);
+          }}
+          title={editingDoctor ? 'Edit Doctor' : 'Add Doctor'}
+          subtitle={
+            editingDoctor
+              ? "Update the doctor's profile and fee information."
+              : "Enter the doctor's profile and fee information."
+          }
+          size="2xl"
+         footer={
+  <div className="flex items-center justify-end gap-[10px]">
+    <button
+      type="button"
+      onClick={() => {
+        setDoctorModalOpen(false);
+        setEditingDoctor(null);
+        reset(EMPTY_DOCTOR_FORM);
+      }}
+      className="rounded-md border border-gray-300 bg-white px-6 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none"
+    >
+      Cancel
+    </button>
+    <button
+      type="button"
+      disabled={isSubmitting}
+      onClick={() => void handleSubmit(onSubmit, onInvalid)()}
+      className="rounded-md bg-gold px-6 py-2 text-sm font-medium text-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+    >
+      {editingDoctor ? 'Save' : 'Add Doctor'}
+    </button>
+  </div>
+}
+        >
           <form onSubmit={(e) => { e.preventDefault(); void handleSubmit(onSubmit, onInvalid)(); }}>
             <div className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               <div className="min-w-0">
@@ -319,28 +349,8 @@ showToast({
                 endTimeError={errors.availabilityEndTime?.message}
               />
             </div>
-
-            <div className="mt-8 flex items-center justify-end gap-4 border-t border-[#EFF0F6] pt-6">
-              <div className="mt-8 flex items-center justify-end gap-4 border-t border-[#EFF0F6] pt-6">
-                <button
-                  type="button"
-                  onClick={handleCancelEdit}
-                  className="rounded-md border border-gray-300 bg-white px-6 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => void handleSubmit(onSubmit, onInvalid)()}
-                  className="rounded-md bg-gold px-6 py-2 text-sm font-medium text-white focus:outline-none disabled:opacity-70 disabled:cursor-not-allowed"
-                >
-                  {editingDoctor ? 'Save' : 'Add doctor'}
-                </button>
-              </div>
-            </div>
           </form>
-        </Card>
+        </Modal>
 
         {/* Doctor List Table Card */}
         <Card className="settings-card p-6 shadow-sm">

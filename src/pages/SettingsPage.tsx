@@ -20,8 +20,10 @@ export function SettingsPage() {
 
   return (
     <PageShell>
-      <Card className="flex min-h-[calc(100vh-11rem)] flex-col p-6 sm:px-8 sm:py-7">
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#eadfc8]">
+      {/* Fixed height + overflow-hidden locks the card inside the viewport */}
+      <Card className="flex h-[calc(100vh-11rem)] flex-col overflow-hidden p-6 sm:px-8 sm:py-7">
+        {/* shrink-0 keeps the tabs pinned at the top */}
+        <div className="shrink-0 flex flex-wrap items-end justify-between gap-3 border-b border-[#eadfc8]">
           <nav
             className="flex w-full min-w-0 gap-6 overflow-x-auto whitespace-nowrap sm:flex-1 sm:grid sm:w-auto sm:grid-cols-5 sm:gap-0 sm:overflow-visible"
             aria-label="Settings sections"
@@ -53,7 +55,8 @@ export function SettingsPage() {
           </nav>
         </div>
 
-        <div className="flex-1 pt-6">
+        {/* min-h-0 + flex-1 + overflow-y-auto makes ONLY the tab content scroll */}
+        <div className="min-h-0 flex-1 overflow-y-auto pt-6 pr-1">
           {activeTab === 'clinic' && <ClinicSettingsTab />}
           {activeTab === 'users' && (
             <UserManagementTab
@@ -79,9 +82,7 @@ export function SettingsPage() {
               />
             </div>
           )}
-          {activeTab === 'docter' && (
-            <DocterManagementTab />
-          )}
+          {activeTab === 'docter' && <DocterManagementTab />}
           {activeTab === 'therapist' && <TherapistManagementTab />}
         </div>
       </Card>
