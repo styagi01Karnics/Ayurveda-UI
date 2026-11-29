@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Pencil, Users } from 'lucide-react';
+import { Pencil, Users, Trash2 } from 'lucide-react';
 import { useToast } from '@/app/ToastContext';
 import { AddRoleModal } from '@/components/settings/AddRoleModal';
+import { DeleteClinicItemModal } from '@/components/settings/DeleteClinicItemModal';
 import { initialSettingsRoles } from '@/data/mock/settings';
 import {
   createRole,
+  deleteRole,
   getRoles,
   getUiPages,
   updateRole,
   type TenantRoleResponse,
 } from '@/lib/api/roles';
+import { ApiError } from '@/lib/api/client';
 import {
   ALL_PAGE_CODES,
   type PageCode,
@@ -50,7 +53,13 @@ export function RoleManagementTab({
   const [permissionModules, setPermissionModules] =
     useState<readonly PageCode[]>(ALL_PAGE_CODES);
   const [editTarget, setEditTarget] = useState<SettingsRoleRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SettingsRoleRecord | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const isProtectedRole = (name: string) => {
+    const lower = name.toLowerCase();
+    return lower === 'admin' || lower === 'doctor';
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -82,7 +91,45 @@ export function RoleManagementTab({
     };
   }, []);
 
-  const modalOpen = addRoleOpen || Boolean(editTarget);
+  const handleDeleteClick = (role: SettingsRoleRecord) => {
+    if ((role.userCount ?? 0) > 0) {
+      showToast({
+        title: 'Cannot delete role',
+        message: 'Before deleting the role, user count should be zero.',
+        variant: 'error',
+      });
+      return;
+    }
+    setDeleteTarget(role);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await deleteRole(deleteTarget.id);
+      setRoles((prev) => prev.filter((r) => r.id !== deleteTarget.id));
+      showToast({
+        title: 'Role deleted',
+        message: `${deleteTarget.name} has been deleted.`,
+      });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        showToast({
+          title: 'Error',
+          message: err.message,
+          variant: 'error',
+        });
+      } else {
+        showToast({
+          title: 'Error',
+          message: 'Something went wrong while deleting the role.',
+          variant: 'error',
+        });
+      }
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
 
   const handleCloseModal = () => {
     setEditTarget(null);
@@ -156,6 +203,16 @@ const handleSubmit = async (values: RoleFormValues) => {
           >
             <Pencil className="h-4 w-4" />
           </button>
+          {!isProtectedRole(role.name) && (
+            <button
+              type="button"
+              onClick={() => handleDeleteClick(role)}
+              className="absolute right-14 top-4 rounded-full border border-[#eadfc8] bg-[#faf6ee] p-2 text-danger hover:bg-danger/10"
+              aria-label={`Delete ${role.name}`}
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
 
           <div className="pr-10">
             <h3 className="text-lg font-semibold text-gold">{role.name}</h3>
@@ -195,12 +252,19 @@ const handleSubmit = async (values: RoleFormValues) => {
       ))}
 
       <AddRoleModal
-        open={modalOpen}
+        open={addRoleOpen}
         onClose={handleCloseModal}
         onSubmit={handleSubmit}
         role={editTarget}
         permissionModules={permissionModules}
         submitting={submitting}
+      />
+
+      <DeleteClinicItemModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void handleConfirmDelete()}
+        itemType="Role"
       />
     </div>
   );

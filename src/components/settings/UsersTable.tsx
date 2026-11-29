@@ -1,5 +1,5 @@
 import { Settings2 } from 'lucide-react';
-import { IconActionButton } from '@/components/ui/IconActionButton';
+import { SettingsActionButton } from '@/components/settings/ClinicSettingsTab';
 import { formatAuthRole } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import type { SettingsUserRecord } from '@/types';
@@ -8,6 +8,7 @@ interface UsersTableProps {
   records: SettingsUserRecord[];
   onRoleChange: (userId: string, newRole: string) => void;
   onEdit: (user: SettingsUserRecord) => void;
+  onDelete: (user: SettingsUserRecord) => void;
 }
 
 function formatDisplayPhone(phone: string): string {
@@ -19,7 +20,7 @@ function formatDisplayPhone(phone: string): string {
   return phone || '—';
 }
 
-export function UsersTable({ records, onEdit }: UsersTableProps) {
+export function UsersTable({ records, onRoleChange, onEdit, onDelete }: UsersTableProps) {
   return (
     <div className="custom-scrollbar max-h-[calc(100vh-22rem)] w-full min-w-0 overflow-auto">
       <table className="w-full min-w-[900px] border-collapse text-left text-sm">
@@ -71,15 +72,16 @@ export function UsersTable({ records, onEdit }: UsersTableProps) {
                 </td>
                 <td className="px-5 py-4">
                   <div className="flex items-center gap-2">
-                    <IconActionButton
+                    <SettingsActionButton
+                      label={`Edit ${record.fullName}`}
+                      variant="edit"
                       onClick={() => onEdit(record)}
-                      aria-label={`Edit ${record.fullName}`}
-                    >
-                      <Settings2
-                        className="h-4 w-4 text-[#422C23]"
-                        strokeWidth={1.75}
-                      />
-                    </IconActionButton>
+                    />
+                    <SettingsActionButton
+                      label={`Delete ${record.fullName}`}
+                      variant="delete"
+                      onClick={() => onDelete(record)}
+                    />
                   </div>
                 </td>
               </tr>

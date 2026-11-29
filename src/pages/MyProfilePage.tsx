@@ -201,8 +201,9 @@ export function MyProfilePage() {
                 <Input
                   label="Clinic Name"
                   error={errors.clinicName?.message}
-                  readOnly={!canEditClinic}
-                  disabled={!canEditClinic}
+                  readOnly
+                  disabled
+                  className="cursor-not-allowed bg-gray-50"
                   {...register('clinicName')}
                 />
                 <Select

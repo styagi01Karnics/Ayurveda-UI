@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import { useToast } from '@/app/ToastContext';
 import { AsyncStatus } from '@/components/ui/AsyncStatus';
 import { Card } from '@/components/ui/Card';
+import { Pagination } from '@/components/ui/Pagination';
 import { Input } from '@/components/ui/Input';
 import { RupeeInput } from '@/components/ui/RupeeInput';
 import { Select } from '@/components/ui/Select';
@@ -28,6 +29,7 @@ import {
 import { mapDoctorToClinicRecord } from '@/lib/api/mappers';
 import { ApiError } from '@/lib/api/client';
 import { useAsyncData } from '@/hooks/useAsyncData';
+import { useClientPagination } from '@/hooks/useClientPagination';
 import { formatDoctorAvailability } from '@/lib/doctorAvailability';
 import { formatCurrency, formatDoctorName } from '@/lib/utils';
 
@@ -39,6 +41,9 @@ import {
 
 import type { ClinicDoctorRecord, ClinicStatus } from '@/types';
 import { DoctorAvailabilityFields } from './DoctorAvailabilityFields';
+import { Button } from '../ui/Button';
+import { AppIcon } from '../ui/AppIcon';
+import { assets } from '@/lib/assets';
 
 const EMPTY_DOCTOR_FORM: ClinicDoctorFormValues = {
   name: '',
@@ -96,6 +101,27 @@ export function DocterManagementTab() {
   });
 
   const availabilityDays = watch('availabilityDays') ?? [];
+
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredDoctors = useMemo(() => {
+    if (!searchQuery) return doctors;
+    const q = searchQuery.toLowerCase();
+    return doctors.filter((d) => d.name.toLowerCase().includes(q) || d.specialization.toLowerCase().includes(q));
+  }, [doctors, searchQuery]);
+
+  const {
+    page,
+    setPage,
+    totalPages,
+    totalElements,
+    pageItems: pagedDoctors,
+    resetPage,
+  } = useClientPagination(filteredDoctors, 10);
+
+  useEffect(() => {
+    resetPage();
+  }, [searchQuery, resetPage]);
 
   const refreshDoctors = async () => {
     const response = await getAllDoctors();
@@ -197,10 +223,10 @@ export function DocterManagementTab() {
     try {
       await deleteDoctor(deleteTarget.id);
       await refreshDoctors();
-showToast({
-          title: 'Doctor deleted',
-          message: `${formatDoctorName(deleteTarget.name)} was removed.`,
-        });
+      showToast({
+        title: 'Doctor deleted',
+        message: `${formatDoctorName(deleteTarget.name)} was removed.`,
+      });
     } catch (err) {
       showToast({
         title: 'Error deleting record',
@@ -229,17 +255,7 @@ showToast({
               Manage doctor profiles, consultation fees and availability.
             </p>
           </div>
-          <SettingsActionButton
-            label="+ Add doctor"
-            onClick={() => {
-              setEditingDoctor(null);
-              reset(EMPTY_DOCTOR_FORM);
-              setDoctorModalOpen(true);
-            }}
-          />
         </div>
-
-        {/* Doctor Details Modal */}
         <Modal
           open={doctorModalOpen}
           onClose={() => {
@@ -254,29 +270,29 @@ showToast({
               : "Enter the doctor's profile and fee information."
           }
           size="2xl"
-         footer={
-  <div className="flex items-center justify-end gap-[10px]">
-    <button
-      type="button"
-      onClick={() => {
-        setDoctorModalOpen(false);
-        setEditingDoctor(null);
-        reset(EMPTY_DOCTOR_FORM);
-      }}
-      className="rounded-md border border-gray-300 bg-white px-6 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none"
-    >
-      Cancel
-    </button>
-    <button
-      type="button"
-      disabled={isSubmitting}
-      onClick={() => void handleSubmit(onSubmit, onInvalid)()}
-      className="rounded-md bg-gold px-6 py-2 text-sm font-medium text-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
-    >
-      {editingDoctor ? 'Save' : 'Add Doctor'}
-    </button>
-  </div>
-}
+          footer={
+            <div className="flex items-center justify-end gap-[10px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setDoctorModalOpen(false);
+                  setEditingDoctor(null);
+                  reset(EMPTY_DOCTOR_FORM);
+                }}
+                className="rounded-md border border-gray-300 bg-white px-6 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => void handleSubmit(onSubmit, onInvalid)()}
+                className="rounded-md bg-gold px-6 py-2 text-sm font-medium text-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {editingDoctor ? 'Save' : 'Add Doctor'}
+              </button>
+            </div>
+          }
         >
           <form onSubmit={(e) => { e.preventDefault(); void handleSubmit(onSubmit, onInvalid)(); }}>
             <div className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -359,8 +375,21 @@ showToast({
               <h2 className="text-lg font-semibold text-[#422C23]">Doctor list</h2>
               <p className="text-sm text-gray-500">{doctors.length} doctors</p>
             </div>
-            <div className="w-full sm:w-64">
-              <Input placeholder="Search doctors..." />
+            <div className="flex items-center gap-3">
+              <div className="w-full sm:w-64">
+                <Input placeholder="Search doctors..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+              </div>
+              <Button
+                className="gap-1.5 px-4 py-2 text-sm"
+                onClick={() => {
+                  setEditingDoctor(null);
+                  reset(EMPTY_DOCTOR_FORM);
+                  setDoctorModalOpen(true);
+                }}
+              >
+                <AppIcon src={assets.icons.add} className="h-4 w-4" />
+                Add Doctor
+              </Button>
             </div>
           </div>
 
@@ -376,7 +405,7 @@ showToast({
               </thead>
 
               <tbody>
-                {doctors.map((doctor) => (
+                {pagedDoctors.map((doctor) => (
                   <tr key={doctor.id} className="border-b border-[#EFF0F6] hover:bg-gray-50/50">
                     <td className="px-4 py-4 font-medium text-[#422C23]">{formatDoctorName(doctor.name)}</td>
                     <td className="px-4 py-4 text-[#422C23]">{doctor.specialization}</td>
@@ -415,19 +444,17 @@ showToast({
               </tbody>
             </table>
           </div>
-
-          <div className="mt-4 flex items-center justify-between text-sm text-gray-500">
-            <div>
-              Showing {doctors.length > 0 ? 1 : 0}-{doctors.length} of {doctors.length} doctors
-            </div>
-            <div className="flex items-center gap-2">
-              <button className="rounded px-2 py-1 hover:bg-gray-100">&lt;</button>
-              <span className="font-medium">1</span>
-              <button className="rounded px-2 py-1 hover:bg-gray-100">&gt;</button>
-            </div>
-          </div>
         </Card>
-
+        <div className="border-t border-[#EFF0F6] px-5 py-3">
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalElements={totalElements}
+            pageSize={10}
+            onPageChange={setPage}
+            disabled={false}
+          />
+        </div>
         <DeleteClinicItemModal
           open={Boolean(deleteTarget)}
           onClose={() => setDeleteTarget(null)}
