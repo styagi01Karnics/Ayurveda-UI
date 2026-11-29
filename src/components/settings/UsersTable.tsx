@@ -1,4 +1,3 @@
-import { Settings2 } from 'lucide-react';
 import { SettingsActionButton } from '@/components/settings/ClinicSettingsTab';
 import { formatAuthRole } from '@/lib/auth';
 import { cn } from '@/lib/utils';
@@ -20,7 +19,7 @@ function formatDisplayPhone(phone: string): string {
   return phone || '—';
 }
 
-export function UsersTable({ records, onRoleChange, onEdit, onDelete }: UsersTableProps) {
+export function UsersTable({ records,  onEdit, onDelete }: UsersTableProps) {
   return (
     <div className="custom-scrollbar max-h-[calc(100vh-22rem)] w-full min-w-0 overflow-auto">
       <table className="w-full min-w-[900px] border-collapse text-left text-sm">
