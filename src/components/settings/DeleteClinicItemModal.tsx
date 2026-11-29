@@ -5,7 +5,7 @@ interface DeleteClinicItemModalProps {
   open: boolean;
   onClose: () => void;
   onConfirm: () => void;
-  itemType: 'Doctor' | 'Therapy' | 'Therapist' | 'Consultation' | 'Category' | 'Treatment Plan Master' | 'Package Masters' | 'Dosha Master' | 'Role';
+  itemType: 'Doctor' | 'Therapy' | 'Therapist' | 'Consultation' | 'Category' | 'Treatment Plan Master' | 'Package Masters' | 'Dosha Master' | 'Role' | 'User';
 }
 
 export function DeleteClinicItemModal({

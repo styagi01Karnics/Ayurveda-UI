@@ -6,6 +6,7 @@ import {
   type UserFormValues,
 } from '@/components/settings/AddUserModal';
 import { RoleChangeModal } from '@/components/settings/RoleChangeModal';
+import { DeleteClinicItemModal } from '@/components/settings/DeleteClinicItemModal';
 import { UsersTable } from '@/components/settings/UsersTable';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AsyncStatus } from '@/components/ui/AsyncStatus';
@@ -20,6 +21,7 @@ import {
   registerUser,
   updateUser,
   updateUserStatus,
+  deleteUser,
   type UserResponse,
 } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/client';
@@ -83,6 +85,7 @@ export function UserManagementTab({
     TenantRoleOption[]
   >([]);
   const [editUser, setEditUser] = useState<SettingsUserRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SettingsUserRecord | null>(null);
   const [roleChange, setRoleChange] = useState<{
     userId: string;
     newRole: string;
@@ -172,6 +175,34 @@ export function UserManagementTab({
   const handleCloseUserModal = () => {
     setEditUser(null);
     onAddUserClose();
+  };
+
+  const handleDeleteUser = async () => {
+    if (!deleteTarget) return;
+    try {
+      await deleteUser(deleteTarget.id);
+      setUsers((prev) => prev.filter((u) => u.id !== deleteTarget.id));
+      showToast({
+        title: 'User deleted',
+        message: `${deleteTarget.fullName} has been deleted.`,
+      });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        showToast({
+          title: 'Error',
+          message: err.message,
+          variant: 'error',
+        });
+      } else {
+        showToast({
+          title: 'Error',
+          message: 'Something went wrong while deleting the user.',
+          variant: 'error',
+        });
+      }
+    } finally {
+      setDeleteTarget(null);
+    }
   };
 
   const handleSaveUser = async (values: UserFormValues) => {
@@ -323,11 +354,12 @@ export function UserManagementTab({
           error={error}
           onRetry={() => void loadUsers()}
         >
-          <UsersTable
-            records={pageItems}
-            onRoleChange={handleRoleChangeRequest}
-            onEdit={setEditUser}
-          />
+<UsersTable
+          records={pageItems}
+          onRoleChange={handleRoleChangeRequest}
+          onEdit={setEditUser}
+          onDelete={setDeleteTarget}
+        />
           <div className="shrink-0 border-t border-[#EFF0F6] px-5 pt-3">
             <Pagination
               page={page}
@@ -348,6 +380,13 @@ export function UserManagementTab({
         submitting={submitting}
         tenantRoleOptions={tenantRoleOptions}
         user={editUser}
+      />
+
+      <DeleteClinicItemModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void handleDeleteUser()}
+        itemType="User"
       />
 
       <RoleChangeModal

@@ -247,7 +247,15 @@ export function DocterManagementTab() {
   return (
     <AsyncStatus loading={loading} error={error} onRetry={reload}>
       <div className="flex flex-col gap-6 p-4">
-        {/* Doctor Details Modal */}
+        {/* Top Page Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-[#422C23]">Doctors</h1>
+            <p className="mt-1 text-sm text-gray-500">
+              Manage doctor profiles, consultation fees and availability.
+            </p>
+          </div>
+        </div>
         <Modal
           open={doctorModalOpen}
           onClose={() => {
