@@ -12,6 +12,7 @@ import {
   type EditUserFormValues,
 } from '@/lib/validation/settings.schema';
 import type { SettingsUserRecord } from '@/types';
+import { Eye, EyeOff } from 'lucide-react';
 import { getActiveDoctorsWithoutUserCode, getDoctorById } from '@/lib/api/doctors';
 
 export interface TenantRoleOption {
@@ -67,6 +68,8 @@ export function AddUserModal({
   const profession = watch('profession');
   const [doctorEmails, setDoctorEmails] = useState<{ value: string; label: string }[]>([]);
   const [doctors, setDoctors] = useState<any[]>([]);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -156,6 +159,8 @@ export function AddUserModal({
 
 
   const handleClose = () => {
+    setShowPassword(false);
+    setShowConfirmPassword(false);
     reset();
     onClose();
   };
@@ -249,24 +254,52 @@ export function AddUserModal({
        
         {!isEdit ? (
           <>
-            <Input
-              label="Password"
-              type="password"
-              placeholder="Password"
-              error={'password' in errors ? errors.password?.message : undefined}
-              {...register('password')}
-            />
-            <Input
-              label="Confirm Password"
-              type="password"
-              placeholder="Confirm Password"
-              error={
-                'confirmPassword' in errors
-                  ? errors.confirmPassword?.message
-                  : undefined
-              }
-              {...register('confirmPassword')}
-            />
+            <div className="relative">
+              <Input
+                label="Password"
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Password"
+                error={'password' in errors ? errors.password?.message : undefined}
+                {...register('password')}
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-brown"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            <div className="relative">
+              <Input
+                label="Confirm Password"
+                type={showConfirmPassword ? 'text' : 'password'}
+                placeholder="Confirm Password"
+                error={
+                  'confirmPassword' in errors
+                    ? errors.confirmPassword?.message
+                    : undefined
+                }
+                {...register('confirmPassword')}
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-brown"
+                aria-label={
+                  showConfirmPassword ? 'Hide password' : 'Show password'
+                }
+              >
+                {showConfirmPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
           </>
         ) : null}
       </form>
