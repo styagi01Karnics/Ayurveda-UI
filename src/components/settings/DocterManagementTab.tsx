@@ -296,15 +296,18 @@ export function DocterManagementTab() {
         >
           <form onSubmit={(e) => { e.preventDefault(); void handleSubmit(onSubmit, onInvalid)(); }}>
             <div className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="min-w-0">
+              <div className="relative">
+               <span className="pointer-events-none absolute left-3 top-[30px] z-10 text-xs font-normal text-gray-400">
+      Dr.
+    </span>
                 <Input
                   label="Full name"
                   placeholder="e.g. Shweta Sharma"
+                  className="pl-10"
                   error={errors.name?.message}
                   {...register('name')}
                 />
               </div>
-
               <div className="min-w-0">
                 <Input label="Specialisation" placeholder="Select specialisation" error={errors.specialization?.message} {...register('specialization')} />
               </div>
