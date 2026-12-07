@@ -5,7 +5,7 @@ import type { SettingsUserRecord } from '@/types';
 
 interface UsersTableProps {
   records: SettingsUserRecord[];
-  onRoleChange: (userId: string, newRole: string) => void;
+  onRoleChange?: (userId: string, newRole: string) => void;
   onEdit: (user: SettingsUserRecord) => void;
   onDelete: (user: SettingsUserRecord) => void;
 }

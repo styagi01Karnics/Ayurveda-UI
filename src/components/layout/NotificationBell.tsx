@@ -49,6 +49,7 @@ function typeBadgeClass(type: string): string {
 export function NotificationBell() {
   const user = getStoredUser();
   const userId = user?.id?.trim() || '';
+  const userCode = user?.userCode?.trim() || '';
   const roleId = (user?.apiRole || user?.role || '').trim().toUpperCase().replace(/\s+/g, '_');
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -67,8 +68,8 @@ export function NotificationBell() {
     setError(null);
     try {
       const [list, count] = await Promise.all([
-        getNotifications({ userId, roleId: roleId || undefined }),
-        getUnreadNotificationCount(userId, roleId || undefined),
+        getNotifications({ userId, userCode, roleId: roleId || undefined }),
+        getUnreadNotificationCount(userId, roleId || undefined, userCode),
       ]);
       const sorted = [...list].sort((a, b) => {
         const aTime = Date.parse(a.createdAt) || 0;
@@ -84,7 +85,7 @@ export function NotificationBell() {
     } finally {
       setLoading(false);
     }
-  }, [userId, roleId]);
+  }, [userId, userCode, roleId]);
 
   useEffect(() => {
     void refresh();
@@ -132,7 +133,7 @@ export function NotificationBell() {
   const handleMarkAllRead = async () => {
     if (!userId || unreadCount === 0) return;
     try {
-      await markAllNotificationsRead(userId, roleId || undefined);
+      await markAllNotificationsRead(userId, roleId || undefined, userCode);
       setItems((prev) =>
         prev.map((item) => ({
           ...item,

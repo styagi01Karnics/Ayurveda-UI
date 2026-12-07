@@ -33,6 +33,7 @@ import {
   resolvePatientDisplayCode,
 } from '@/lib/displayCodes';
 import { formatPersonName } from '@/lib/utils';
+import { createUuid } from '@/lib/uuid';
 import type {
   AppointmentRecord,
   BillInvoiceView,
@@ -432,7 +433,7 @@ const visitType =
     ) ?? null;
 
   return {
-    id: String(appointment.id ?? appointment.bookingId ?? crypto.randomUUID()),
+    id: String(appointment.id ?? appointment.bookingId ?? createUuid()),
     uhid: patientCode,
     patient,
     doctor,
@@ -553,7 +554,7 @@ export function mapAppointmentTherapyToTreatment(
   );
 
   return {
-    id: String(therapy.therapyId ?? therapy.id ?? crypto.randomUUID()),
+    id: String(therapy.therapyId ?? therapy.id ?? createUuid()),
     patient: personName(
       patientName ??
         therapy.patientName ??

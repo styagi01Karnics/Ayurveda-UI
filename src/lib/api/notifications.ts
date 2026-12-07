@@ -18,6 +18,7 @@ export type NotificationPriorityApi = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
 export interface NotificationDto {
   id: string;
   recipientUserId: string;
+  recipientUserCode?: string | null;
   recipientUserName?: string;
   recipientRole?: string;
   title: string;
@@ -32,7 +33,8 @@ export interface NotificationDto {
 }
 
 export interface CreateNotificationPayload {
-  recipientUserId: string;
+  recipientUserId?: string;
+  recipientUserCode?: string;
   recipientUserName?: string;
   recipientRole?: string;
   title: string;
@@ -51,6 +53,7 @@ export interface SendEmailPayload {
 
 export interface NotificationsQuery {
   userId: string;
+  userCode?: string;
   roleId?: string;
   unreadOnly?: boolean;
   type?: NotificationTypeApi | string;
@@ -62,6 +65,7 @@ export interface UnreadCountDto {
 
 export function getNotifications(query: NotificationsQuery) {
   const params = new URLSearchParams({ userId: query.userId });
+  if (query.userCode) params.set('userCode', query.userCode);
   if (query.roleId) params.set('roleId', query.roleId);
   if (query.unreadOnly) params.set('unreadOnly', 'true');
   if (query.type) params.set('type', query.type);
@@ -70,8 +74,13 @@ export function getNotifications(query: NotificationsQuery) {
   );
 }
 
-export async function getUnreadNotificationCount(userId: string, roleId?: string): Promise<number> {
+export async function getUnreadNotificationCount(
+  userId: string,
+  roleId?: string,
+  userCode?: string,
+): Promise<number> {
   const params = new URLSearchParams({ userId });
+  if (userCode) params.set('userCode', userCode);
   if (roleId) params.set('roleId', roleId);
   const data = await apiRequest<UnreadCountDto | number>(
     url(`${ep.unreadCount}?${params.toString()}`),
@@ -109,8 +118,9 @@ export function markNotificationRead(id: string, userId?: string, roleId?: strin
   );
 }
 
-export function markAllNotificationsRead(userId: string, roleId?: string) {
+export function markAllNotificationsRead(userId: string, roleId?: string, userCode?: string) {
   const params = new URLSearchParams({ userId });
+  if (userCode) params.set('userCode', userCode);
   if (roleId) params.set('roleId', roleId);
   return apiRequest<void>(
     url(`${ep.markAllRead}?${params.toString()}`),

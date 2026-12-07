@@ -107,6 +107,7 @@ export interface PlatformHospitalDto {
   state?: string;
   provisionMessage?: string | null;
   platform?: boolean;
+  createdAt?: string | null;
 }
 
 export interface HospitalOnboardResponse {

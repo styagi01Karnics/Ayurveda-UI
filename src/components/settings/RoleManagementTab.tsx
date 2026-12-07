@@ -3,7 +3,6 @@ import { Pencil, Users, Trash2 } from 'lucide-react';
 import { useToast } from '@/app/ToastContext';
 import { AddRoleModal } from '@/components/settings/AddRoleModal';
 import { DeleteClinicItemModal } from '@/components/settings/DeleteClinicItemModal';
-import { initialSettingsRoles } from '@/data/mock/settings';
 import {
   createRole,
   deleteRole,
@@ -49,7 +48,7 @@ export function RoleManagementTab({
   onAddRoleClose,
 }: RoleManagementTabProps) {
   const { showToast } = useToast();
-  const [roles, setRoles] = useState<SettingsRoleRecord[]>(initialSettingsRoles);
+  const [roles, setRoles] = useState<SettingsRoleRecord[]>([]);
   const [permissionModules, setPermissionModules] =
     useState<readonly PageCode[]>(ALL_PAGE_CODES);
   const [editTarget, setEditTarget] = useState<SettingsRoleRecord | null>(null);
@@ -80,7 +79,7 @@ export function RoleManagementTab({
         setPermissionModules(codes.length > 0 ? codes : ALL_PAGE_CODES);
       } catch {
         if (cancelled) return;
-        setRoles(initialSettingsRoles);
+        setRoles([]);
         setPermissionModules(ALL_PAGE_CODES);
       }
     }

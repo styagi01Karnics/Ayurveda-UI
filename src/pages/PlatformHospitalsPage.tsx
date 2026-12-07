@@ -115,7 +115,9 @@ export function PlatformHospitalsPage() {
     setListError(null);
     try {
       const list = await getHospitals(0, 100);
-      setHospitals(list);
+      const toTime = (h: { createdAt?: string | null }) =>
+        h.createdAt ? new Date(h.createdAt).getTime() : 0;
+      setHospitals([...list].sort((a, b) => toTime(b) - toTime(a)));
     } catch (err) {
       setListError(
         err instanceof ApiError
@@ -592,19 +594,8 @@ export function PlatformHospitalsPage() {
                   error={logoFileError ?? undefined}
                   onChange={(file) => {
                     setLogoFileError(null);
-                    if (
-                      file &&
-                      ![
-                        'image/svg+xml',
-                        'image/png',
-                        'image/jpeg',
-                        'image/gif',
-                        'image/webp',
-                      ].includes(file.type)
-                    ) {
-                      setLogoFileError(
-                        'Logo must be SVG, PNG, JPG, WEBP or GIF',
-                      );
+                    if (file && !['image/png', 'image/jpeg'].includes(file.type)) {
+                      setLogoFileError('Logo must be PNG or JPG');
                       setLogoFile(undefined);
                       return;
                     }
@@ -674,13 +665,8 @@ export function PlatformHospitalsPage() {
                 error={photoFileError ?? undefined}
                 onChange={(file) => {
                   setPhotoFileError(null);
-                  if (
-                    file &&
-                    !['image/svg+xml', 'image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(
-                      file.type,
-                    )
-                  ) {
-                    setPhotoFileError('Photo must be SVG, PNG, JPG, WEBP or GIF');
+                  if (file && !['image/png', 'image/jpeg'].includes(file.type)) {
+                    setPhotoFileError('Photo must be PNG or JPG');
                     setPhotoFile(undefined);
                     return;
                   }
