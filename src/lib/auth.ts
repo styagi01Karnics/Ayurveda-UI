@@ -18,17 +18,6 @@ export const DUMMY_LOGIN_CREDENTIALS = {
   tenantCode: 'GAN-DL',
 } as const;
 
-// const ROLE_LABELS: Record<string, string> = {
-//   SUPER_ADMIN: 'Super Admin',
-//   ADMIN: 'Admin',
-//   TENANT_ADMIN: 'Tenant Admin',
-//   MANAGER: 'Manager',
-//   RECEPTIONIST: 'Receptionist',
-//   DIETICIAN: 'Dietician',
-//   DOCTOR: 'Doctor',
-//   CHEMIST: 'Chemist',
-// };
-
 export function getStoredUser(): AuthUser | null {
   const raw = localStorage.getItem(AUTH_KEY);
   if (!raw) return null;
@@ -189,11 +178,11 @@ export function mapUserResponseToAuthUser(
   return {
     id: user.id,
     fullName: formatPersonName(user.fullName) || user.fullName,
-    role: formatAuthRole(user.role),
+    role: formatAuthRole(user.tenantRoleName ?? user.role),
     apiRole: user.role ?? undefined,
-    userCode: user.userCode ?? undefined,
     email: user.email,
     username: user.username,
+    userCode: user.userCode,
     tenantId: user.tenantId,
     tenantCode: user.tenantCode ?? tenant?.tenantCode,
     city: tenant?.city,

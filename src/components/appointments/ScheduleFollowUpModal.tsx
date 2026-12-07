@@ -48,6 +48,8 @@ export function ScheduleFollowUpModal({
     control,
     handleSubmit,
     reset,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<FollowUpFormValues>({
     resolver: zodResolver(followUpSchema),
@@ -75,6 +77,32 @@ export function ScheduleFollowUpModal({
       sourceBookingId: initialValues?.sourceBookingId,
     });
   }, [initialValues, open, reset]);
+
+  const getOptionValue = (opt: string | { label: string; value: string }) =>
+  typeof opt === 'string' ? opt : opt.value;
+
+const getOptionLabel = (opt: string | { label: string; value: string }) =>
+  typeof opt === 'string' ? opt : opt.label;
+
+ useEffect(() => {
+  if (!open) return;
+  const followUpOption = lookupOptions.visitTypes.find((opt) =>
+    /follow[- ]up/i.test(getOptionLabel(opt)),
+  );
+  if (followUpOption) {
+    setValue('visitTypeId', getOptionValue(followUpOption), {
+      shouldValidate: true,
+    });
+  }
+}, [open, lookupOptions.visitTypes, setValue]);
+
+const visitTypeId = watch('visitTypeId');
+const matchedOption = lookupOptions.visitTypes.find(
+  (opt) => getOptionValue(opt) === visitTypeId,
+);
+const visitTypeLabel = matchedOption
+  ? getOptionLabel(matchedOption)
+  : 'Follow up';
 
   const handleClose = () => {
     reset();
@@ -156,13 +184,17 @@ export function ScheduleFollowUpModal({
           />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Select
-            label="Visit Type"
-            placeholder="Visit Type"
-            options={lookupOptions.visitTypes}
-            error={errors.visitTypeId?.message}
-            {...register('visitTypeId')}
-          />
+          <div className="relative">
+            <Input
+              label="Visit Type"
+              defaultValue={visitTypeLabel}
+              disabled
+              readOnly
+              className="cursor-not-allowed bg-gray-50"
+              error={errors.visitTypeId?.message}
+            />
+            <input type="hidden" {...register('visitTypeId')} />
+          </div>
           <Select
             label="Scheduling"
             placeholder="Scheduling option"

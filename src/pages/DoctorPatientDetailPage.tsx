@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useToast } from '@/app/ToastContext';
@@ -201,6 +201,7 @@ export function DoctorPatientDetailPage() {
   const [activeTab, setActiveTab] = useState<PatientDetailTab>('personal');
   const [isEditing, setIsEditing] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
+  const submitModeRef = useRef<'save' | 'next'>('next');
   const [unsavedOpen, setUnsavedOpen] = useState(false);
   const [pendingTab, setPendingTab] = useState<PatientDetailTab | null>(null);
   const [pendingAction, setPendingAction] = useState<'step' | 'tab' | null>(null);
@@ -441,16 +442,19 @@ export function DoctorPatientDetailPage() {
       setUnsavedOpen(true);
       return;
     }
+    setIsEditing(false);
+    setIsDirty(false);
     setActiveTab(tab);
   };
 
   const handleEditToggle = () => {
-    if (isEditing && isDirty) {
-      setPendingAction('tab');
-      setUnsavedOpen(true);
-      return;
-    }
-    setIsEditing((prev) => !prev);
+    if (isEditing) return;
+    setIsEditing(true);
+    setIsDirty(false);
+  };
+
+  const handleCancelEdit = () => {
+    setIsEditing(false);
     setIsDirty(false);
   };
 
@@ -524,12 +528,19 @@ export function DoctorPatientDetailPage() {
       return;
     }
     const currentIndex = TAB_ORDER.indexOf(activeTab);
-    if (currentIndex < TAB_ORDER.length - 1) {
+    if (submitModeRef.current === 'next' && currentIndex < TAB_ORDER.length - 1) {
       setActiveTab(TAB_ORDER[currentIndex + 1]);
       scrollWorkflowToTop();
       return;
     }
-    setWorkflowStep(2);
+    if (submitModeRef.current === 'next' && currentIndex === TAB_ORDER.length - 1) {
+      setWorkflowStep(2);
+      scrollWorkflowToTop();
+      return;
+    }
+    // Save mode: exit edit mode, stay on current tab
+    setIsEditing(false);
+    setIsDirty(false);
     scrollWorkflowToTop();
   };
 
@@ -828,7 +839,7 @@ export function DoctorPatientDetailPage() {
             )}
           </div>
 
-          <div className="flex justify-end pt-4">
+          <div className="flex justify-end gap-3 pt-4">
             {workflowStep === 2 && (
               <>
                 <Button variant="outline" className="mr-3" onClick={() => setWorkflowStep(1)}>
@@ -845,7 +856,38 @@ export function DoctorPatientDetailPage() {
                 ) : null}
               </>
             )}
-            <Button onClick={handleNext}>{nextLabel}</Button>
+            {workflowStep === 1 && isEditing && (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={handleCancelEdit}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => {
+                    submitModeRef.current = 'save';
+                    const form = document.getElementById(getFormId(activeTab)) as HTMLFormElement | null;
+                    form?.requestSubmit();
+                  }}
+                >
+                  Save
+                </Button>
+              </>
+            )}
+            <Button
+              onClick={() => {
+                if (isEditing) {
+                  submitModeRef.current = 'next';
+                  const form = document.getElementById(getFormId(activeTab)) as HTMLFormElement | null;
+                  form?.requestSubmit();
+                } else {
+                  handleNext();
+                }
+              }}
+            >
+              {nextLabel}
+            </Button>
           </div>
         </div>
       </Card>

@@ -1,12 +1,13 @@
-import { Settings2 } from 'lucide-react';
-import { IconActionButton } from '@/components/ui/IconActionButton';
+import { SettingsActionButton } from '@/components/settings/ClinicSettingsTab';
 import { formatAuthRole } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import type { SettingsUserRecord } from '@/types';
 
 interface UsersTableProps {
   records: SettingsUserRecord[];
+  onRoleChange?: (userId: string, newRole: string) => void;
   onEdit: (user: SettingsUserRecord) => void;
+  onDelete: (user: SettingsUserRecord) => void;
 }
 
 function formatDisplayPhone(phone: string): string {
@@ -18,18 +19,18 @@ function formatDisplayPhone(phone: string): string {
   return phone || '—';
 }
 
-export function UsersTable({ records, onEdit }: UsersTableProps) {
+export function UsersTable({ records,  onEdit, onDelete }: UsersTableProps) {
   return (
-    <div className="w-full min-w-0 overflow-x-auto">
-      <table className="w-full min-w-[900px] text-left text-sm">
-        <thead>
-          <tr className="border-b border-[#EFF0F6] text-[12px] font-medium text-[#838A9A]">
-            <th className="px-5 py-3.5 font-medium">User Name</th>
-            <th className="px-5 py-3.5 font-medium">Phone Number</th>
-            <th className="px-5 py-3.5 font-medium">Email</th>
-            <th className="px-5 py-3.5 font-medium">Status</th>
-            <th className="px-5 py-3.5 font-medium">Assigned Role</th>
-            <th className="px-5 py-3.5 font-medium">Action</th>
+    <div className="custom-scrollbar max-h-[calc(100vh-22rem)] w-full min-w-0 overflow-auto">
+      <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+        <thead className="sticky top-0 z-10 bg-white shadow-[0_1px_0_0_#EFF0F6]">
+          <tr className="text-[12px] font-medium text-[#838A9A]">
+            <th className="bg-white px-5 py-3.5 font-medium">User Name</th>
+            <th className="bg-white px-5 py-3.5 font-medium">Phone Number</th>
+            <th className="bg-white px-5 py-3.5 font-medium">Email</th>
+            <th className="bg-white px-5 py-3.5 font-medium">Status</th>
+            <th className="bg-white px-5 py-3.5 font-medium">Assigned Role</th>
+            <th className="bg-white px-5 py-3.5 font-medium">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -70,25 +71,16 @@ export function UsersTable({ records, onEdit }: UsersTableProps) {
                 </td>
                 <td className="px-5 py-4">
                   <div className="flex items-center gap-2">
-                    {/* <Select
-                      className="min-w-[148px] !border-[#BE880B] !bg-white !py-2 !text-xs !font-medium !text-[#422C23]"
-                      options={[...USER_ROLE_OPTIONS]}
-                      value={record.tenantRoleName}
-                      onChange={(e) => {
-                        if (
-                          e.target.value &&
-                          e.target.value !== record.tenantRoleName
-                        ) {
-                          onRoleChange(record.id, e.target.value);
-                        }
-                      }}
-                    /> */}
-                    <IconActionButton
+                    <SettingsActionButton
+                      label={`Edit ${record.fullName}`}
+                      variant="edit"
                       onClick={() => onEdit(record)}
-                      aria-label={`Edit ${record.fullName}`}
-                    >
-                      <Settings2 className="h-4 w-4 text-[#422C23]" strokeWidth={1.75} />
-                    </IconActionButton>
+                    />
+                    <SettingsActionButton
+                      label={`Delete ${record.fullName}`}
+                      variant="delete"
+                      onClick={() => onDelete(record)}
+                    />
                   </div>
                 </td>
               </tr>

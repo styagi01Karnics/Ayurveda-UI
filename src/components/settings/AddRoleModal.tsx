@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import {
-  PermissionSwitch,
   PermissionToggleGrid,
 } from '@/components/settings/PermissionToggleGrid';
 import {
@@ -54,7 +53,6 @@ export function AddRoleModal({
   });
 
   const selectedPermissions = watch('permissions');
-  const status = watch('status');
 
   useEffect(() => {
     if (!open) return;
@@ -136,7 +134,7 @@ export function AddRoleModal({
           ) : null}
         </div>
 
-        <PermissionSwitch
+        {/* <PermissionSwitch
           label="Status"
           checked={status === 'Active'}
           onChange={() =>
@@ -144,7 +142,7 @@ export function AddRoleModal({
               shouldValidate: true,
             })
           }
-        />
+        /> */}
       </form>
     </Modal>
   );

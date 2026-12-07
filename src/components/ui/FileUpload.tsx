@@ -22,7 +22,7 @@ export function FileUpload({
   value,
   onChange,
   error,
-  accept = 'image/svg+xml,image/png,image/jpeg,image/gif',
+  accept = 'image/png,image/jpeg',
   editOnly = false,
   actionLabel,
   previewUrl,

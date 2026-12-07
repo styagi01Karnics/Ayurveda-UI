@@ -21,6 +21,7 @@ import {
   type LoginMode,
 } from '@/lib/validation/login.schema';
 import { Select } from '@/components/ui/Select';
+import { Eye, EyeOff } from 'lucide-react';
 import { getPublicTenants, type PublicTenantDto } from '@/lib/api/auth';
 const PLATFORM_LOGIN_PATH = '/platform/login';
 
@@ -32,6 +33,7 @@ export function LoginPage() {
   const isPlatformLogin = location.pathname === PLATFORM_LOGIN_PATH;
   const loginMode: LoginMode = isPlatformLogin ? 'superAdmin' : 'all';
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const [forgotBusy, setForgotBusy] = useState(false);
   const [forgotNotice, setForgotNotice] = useState<string | null>(null);
   const [tenantsLoading, setTenantsLoading] = useState(true);
@@ -224,14 +226,25 @@ export function LoginPage() {
           <div className="space-y-3.5">
 
 
-            <Input
-              fieldVariant="auth"
-              label="Password"
-              type="password"
-              placeholder="Password"
-              error={errors.password?.message}
-              {...register('password')}
-            />
+            <div className="relative">
+              <Input
+                fieldVariant="auth"
+                label="Password"
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Password"
+                error={errors.password?.message}
+                {...register('password')}
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-[34px] text-text-muted hover:text-brown"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             <div className="-mt-1.5 text-right">
               <button
                 type="button"

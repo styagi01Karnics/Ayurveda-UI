@@ -7,27 +7,6 @@ import {
 
 export const CLINIC_STATUS_OPTIONS = ['Active', 'Inactive'] as const;
 
-/** API UserRole enums for register-user (excludes SUPER_ADMIN). */
-export const USER_ROLE_API_VALUES = [
-  'ADMIN',
-  'MANAGER',
-  'RECEPTIONIST',
-  'DIETICIAN',
-  'DOCTOR',
-  'CHEMIST',
-] as const;
-
-export type UserRoleApiValue = (typeof USER_ROLE_API_VALUES)[number];
-
-export const USER_ROLE_OPTIONS: { value: UserRoleApiValue; label: string }[] = [
-  { value: 'ADMIN', label: 'Admin' },
-  { value: 'MANAGER', label: 'Manager' },
-  { value: 'RECEPTIONIST', label: 'Receptionist' },
-  { value: 'DIETICIAN', label: 'Dietician' },
-  { value: 'DOCTOR', label: 'Doctor' },
-  { value: 'CHEMIST', label: 'Chemist' },
-];
-
 export const USER_STATUS_OPTIONS = ['Active', 'Inactive'] as const;
 
 export const THERAPY_CATEGORY_OPTIONS = [

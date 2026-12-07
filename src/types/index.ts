@@ -464,7 +464,7 @@ export interface AuthUser {
   tenantRoleId?: string;
   tenantRoleCode?: string;
   tenantRoleName?: string;
-  /** Raw API UserRole enum, e.g. SUPER_ADMIN */
+  /** Role code from the API (SUPER_ADMIN, ADMIN, DOCTOR, or a custom tenant role code). */
   apiRole?: string;
   /** Login user code; matches Doctor.userCode for DOCTOR logins */
   userCode?: string;

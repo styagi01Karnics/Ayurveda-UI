@@ -41,7 +41,7 @@ export const initialClinicTherapists: ClinicTherapistRecord[] = [
     name: 'Dr. Narendra Jain',
     status: 'Active',
     assignedTherapies: ['Panchakarma'],
-    assignedTherapyIds: ['therapy-1'],
+    assignedTherapyIds : ['therapist-11']
   },
 ];
 
@@ -53,7 +53,7 @@ export const initialSettingsUsers: SettingsUserRecord[] = [
     phone: '+91 9876543210',
     email: 'rahul@ganeshaayurvedaa.com',
     status: 'Active',
-    tenantRoleName: 'Hospital Admin',
+    tenantRoleName: 'ADMIN',
   },
   {
     id: 'user-2',
@@ -62,7 +62,7 @@ export const initialSettingsUsers: SettingsUserRecord[] = [
     phone: '+91 9876543211',
     email: 'khushi@ganeshaayurvedaa.com',
     status: 'Active',
-    tenantRoleName: 'Senior Receptionist',
+    tenantRoleName: 'MANAGER',
   },
   {
     id: 'user-3',
@@ -71,7 +71,7 @@ export const initialSettingsUsers: SettingsUserRecord[] = [
     phone: '+91 9876543212',
     email: 'meera@ganeshaayurvedaa.com',
     status: 'Inactive',
-    tenantRoleName: 'Receptionist',
+    tenantRoleName: 'RECEPTIONIST',
   },
 ];
 

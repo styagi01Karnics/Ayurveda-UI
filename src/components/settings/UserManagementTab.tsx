@@ -6,6 +6,7 @@ import {
   type UserFormValues,
 } from '@/components/settings/AddUserModal';
 import { RoleChangeModal } from '@/components/settings/RoleChangeModal';
+import { DeleteClinicItemModal } from '@/components/settings/DeleteClinicItemModal';
 import { UsersTable } from '@/components/settings/UsersTable';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AsyncStatus } from '@/components/ui/AsyncStatus';
@@ -20,6 +21,7 @@ import {
   registerUser,
   updateUser,
   updateUserStatus,
+  deleteUser,
   type UserResponse,
 } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/client';
@@ -83,6 +85,7 @@ export function UserManagementTab({
     TenantRoleOption[]
   >([]);
   const [editUser, setEditUser] = useState<SettingsUserRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SettingsUserRecord | null>(null);
   const [roleChange, setRoleChange] = useState<{
     userId: string;
     newRole: string;
@@ -167,6 +170,34 @@ export function UserManagementTab({
     onAddUserClose();
   };
 
+  const handleDeleteUser = async () => {
+    if (!deleteTarget) return;
+    try {
+      await deleteUser(deleteTarget.id);
+      setUsers((prev) => prev.filter((u) => u.id !== deleteTarget.id));
+      showToast({
+        title: 'User deleted',
+        message: `${deleteTarget.fullName} has been deleted.`,
+      });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        showToast({
+          title: 'Error',
+          message: err.message,
+          variant: 'error',
+        });
+      } else {
+        showToast({
+          title: 'Error',
+          message: 'Something went wrong while deleting the user.',
+          variant: 'error',
+        });
+      }
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
+
   const handleSaveUser = async (values: UserFormValues) => {
     setSubmitting(true);
     try {
@@ -241,7 +272,7 @@ export function UserManagementTab({
     if (!roleChange) return;
     try {
       const updated = await updateUser(roleChange.userId, {
-        role: roleChange.newRole,
+        tenantRoleId: roleChange.newRole,
       });
       setUsers((prev) =>
         prev.map((user) =>
@@ -265,8 +296,9 @@ export function UserManagementTab({
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-end gap-3">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/* 1. FIXED FILTER & ADD USER BAR */}
+      <div className="shrink-0 pb-3 flex flex-wrap items-center justify-end gap-3">
         <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2 sm:gap-3">
           <SearchField
             placeholder="User Name"
@@ -292,22 +324,30 @@ export function UserManagementTab({
         </Button>
       </div>
 
-      <AsyncStatus loading={loading} error={error} onRetry={() => void loadUsers()}>
-        <UsersTable
+      {/* 2. FLEX CONTAINER FOR TABLE + FIXED PAGINATION */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <AsyncStatus
+          loading={loading}
+          error={error}
+          onRetry={() => void loadUsers()}
+        >
+<UsersTable
           records={pageItems}
           onEdit={setEditUser}
+          onDelete={setDeleteTarget}
         />
-        <div className="border-t border-[#EFF0F6] px-5 py-3">
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            totalElements={totalElements}
-            pageSize={pageSize}
-            onPageChange={setPage}
-            disabled={loading}
-          />
-        </div>
-      </AsyncStatus>
+          <div className="shrink-0 border-t border-[#EFF0F6] px-5 pt-3">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              totalElements={totalElements}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              disabled={loading}
+            />
+          </div>
+        </AsyncStatus>
+      </div>
 
       <AddUserModal
         open={addUserOpen || Boolean(editUser)}
@@ -316,6 +356,13 @@ export function UserManagementTab({
         submitting={submitting}
         tenantRoleOptions={tenantRoleOptions}
         user={editUser}
+      />
+
+      <DeleteClinicItemModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void handleDeleteUser()}
+        itemType="User"
       />
 
       <RoleChangeModal
@@ -330,4 +377,5 @@ export function UserManagementTab({
       />
     </div>
   );
+
 }
