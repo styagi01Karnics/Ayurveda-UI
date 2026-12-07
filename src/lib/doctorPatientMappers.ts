@@ -269,19 +269,19 @@ export function mapPatientToMedicalForm(
 
     addictions: '',
 
-    cardiovascular: '',
+    cardiovascular: sanitizeFormField(m.cardiovascular),
 
-    respiratory: '',
+    respiratory: sanitizeFormField(m.respiratory),
 
-    nervous: '',
+    nervous: sanitizeFormField(m.nervous),
 
-    abdomenGi: '',
+    abdomenGi: sanitizeFormField(m.abdomenGi),
 
-    locomotor: '',
+    locomotor: sanitizeFormField(m.locomotor),
 
-    investigationPlan: '',
+    investigationPlan: sanitizeFormField(m.investigationPlan),
 
-    planDetails: '',
+    planDetails: sanitizeFormField(m.planTaken),
 
   };
 
@@ -527,6 +527,22 @@ export function applyMedicalFormToPatient(
       sleep: values.sleepPattern ?? '',
 
       exercise: values.exerciseHabits ?? '',
+
+      addiction: values.addictions ?? '',
+
+      cardiovascular: values.cardiovascular ?? '',
+
+      respiratory: values.respiratory ?? '',
+
+      nervous: values.nervous ?? '',
+
+      abdomenGi: values.abdomenGi ?? '',
+
+      locomotor: values.locomotor ?? '',
+
+      investigationPlan: values.investigationPlan ?? '',
+
+      planTaken: values.planDetails ?? '',
 
     },
 
