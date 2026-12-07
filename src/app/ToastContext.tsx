@@ -8,6 +8,7 @@ import {
 import { createPortal } from 'react-dom';
 import { CircleAlert, CircleCheck, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { createUuid } from '@/lib/uuid';
 
 export type ToastVariant = 'success' | 'error';
 
@@ -40,7 +41,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const showToast = useCallback((toast: Omit<ToastItem, 'id'>) => {
-    const id = crypto.randomUUID();
+    const id = createUuid();
     setToasts((prev) => [...prev, { ...toast, id, variant: inferVariant(toast) }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((item) => item.id !== id));
