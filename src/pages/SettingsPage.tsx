@@ -78,6 +78,7 @@ export function SettingsPage() {
               </div>
               <RoleManagementTab
                 addRoleOpen={addRoleOpen}
+                onAddRoleOpen={() => setAddRoleOpen(true)}
                 onAddRoleClose={() => setAddRoleOpen(false)}
               />
             </div>

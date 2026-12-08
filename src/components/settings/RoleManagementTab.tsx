@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pencil, Users, Trash2 } from 'lucide-react';
 import { useToast } from '@/app/ToastContext';
 import { AddRoleModal } from '@/components/settings/AddRoleModal';
@@ -22,6 +22,7 @@ import type { SettingsRoleRecord } from '@/types';
 
 interface RoleManagementTabProps {
   addRoleOpen: boolean;
+  onAddRoleOpen: () => void;
   onAddRoleClose: () => void;
 }
 
@@ -45,6 +46,7 @@ function mapApiRole(role: TenantRoleResponse): SettingsRoleRecord {
 
 export function RoleManagementTab({
   addRoleOpen,
+  onAddRoleOpen,
   onAddRoleClose,
 }: RoleManagementTabProps) {
   const { showToast } = useToast();
@@ -54,6 +56,7 @@ export function RoleManagementTab({
   const [editTarget, setEditTarget] = useState<SettingsRoleRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SettingsRoleRecord | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const editTriggeredRef = useRef(false);
 
   const isProtectedRole = (name: string) => {
     const lower = name.toLowerCase();
@@ -89,6 +92,13 @@ export function RoleManagementTab({
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (addRoleOpen && !editTriggeredRef.current) {
+      setEditTarget(null);
+    }
+    editTriggeredRef.current = false;
+  }, [addRoleOpen]);
 
   const handleDeleteClick = (role: SettingsRoleRecord) => {
     if ((role.userCount ?? 0) > 0) {
@@ -196,7 +206,11 @@ const handleSubmit = async (values: RoleFormValues) => {
         >
           <button
             type="button"
-            onClick={() => setEditTarget(role)}
+            onClick={() => {
+              editTriggeredRef.current = true;
+              setEditTarget(role);
+              onAddRoleOpen();
+            }}
             className="absolute right-4 top-4 rounded-full border border-[#eadfc8] bg-[#faf6ee] p-2 text-gold hover:bg-gold/10"
             aria-label={`Edit ${role.name}`}
           >
@@ -251,7 +265,7 @@ const handleSubmit = async (values: RoleFormValues) => {
       ))}
 
       <AddRoleModal
-        open={addRoleOpen}
+        open={addRoleOpen || Boolean(editTarget)}
         onClose={handleCloseModal}
         onSubmit={handleSubmit}
         role={editTarget}
