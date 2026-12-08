@@ -117,7 +117,6 @@ timestamps {
     node {
 
         properties([
-            buildDiscarder(logRotator(numToKeepStr: '3')),
             disableConcurrentBuilds()
         ])
 
