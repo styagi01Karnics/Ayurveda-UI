@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  isBookingDateOnOrAfterToday,
+  bookingDateNotPastMessage,
+} from '@/lib/bookingConstraints';
 
 export const medicineSchema = z.object({
   name: z.string().min(1, 'Medicine name is required'),
@@ -9,7 +13,12 @@ export const medicineSchema = z.object({
     .string()
     .min(1, 'Quantity is required')
     .regex(/^\d+$/, 'Enter a valid quantity'),
-  expiryDate: z.string().min(1, 'Expiry date is required'),
+  expiryDate: z
+    .string()
+    .min(1, 'Expiry date is required')
+    .refine(isBookingDateOnOrAfterToday, {
+      message: bookingDateNotPastMessage,
+    }),
   purchasePrice: z
     .string()
     .min(1, 'Purchase price is required')

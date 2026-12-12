@@ -12,6 +12,7 @@ import {
 } from '@/lib/validation/medicine.schema';
 import { cn } from '@/lib/utils';
 import type { MedicineRecord } from '@/types';
+import { getTodayIsoDate } from '@/lib/bookingConstraints';
 
 interface MedicineFormModalProps {
   open: boolean;
@@ -427,6 +428,7 @@ export function MedicineFormModal({
           <Input
             label="Expiry Date"
             type="date"
+            min={getTodayIsoDate()}
             error={errors.expiryDate?.message}
             {...register('expiryDate')}
           />
