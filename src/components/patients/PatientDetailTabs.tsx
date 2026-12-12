@@ -165,7 +165,6 @@ export function MedicalAssessmentTab({ patient }: { patient: PatientDetail }) {
             { label: 'Dosha', value: m.doshaName ?? '—' },
             { label: 'Body Constitution', value: m.bodyConstitution },
             { label: 'Current Imbalance', value: m.currentImbalance },
-            { label: 'Previous Panchakarma', value: m.previousPanchakarma },
           ]}
         />
       </SectionBlock>
