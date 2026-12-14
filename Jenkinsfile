@@ -1,17 +1,22 @@
-
 import groovy.json.JsonOutput
 
 // =============================================================
 // TEAMS NOTIFICATION HELPER
+// DEV BRANCH ONLY; NOTIFICATION FAILURES MUST NOT FAIL THE BUILD
 // =============================================================
 
 def sendTeamsNotification = { String notificationStatus, String branchName ->
 
-    def notificationFile = "teams-notification-${env.BUILD_NUMBER}.json"
+    if (branchName != 'dev') {
+        echo "Teams notification skipped for non-dev branch: ${branchName}"
+        return
+    }
 
-    def cardTitle = notificationStatus == 'FAILED' ?
-        'AYURVEDAA UI BUILD FAILED' :
-        'AYURVEDAA UI BUILD RECOVERED'
+    def notificationFile = "teams-notification-${env.BUILD_NUMBER}.json"
+    def isFailure = notificationStatus == 'FAILED'
+    def cardTitle = isFailure ?
+        'Ayurvedaa UI - BUILD FAILED' :
+        'Ayurvedaa UI - BUILD RECOVERED'
 
     def payload = [
         type: 'message',
@@ -27,11 +32,12 @@ def sendTeamsNotification = { String notificationStatus, String branchName ->
                         text: cardTitle,
                         weight: 'Bolder',
                         size: 'Large',
+                        color: isFailure ? 'Attention' : 'Good',
                         wrap: true
                     ],
                     [
                         type: 'TextBlock',
-                        text: "Ayurvedaa UI - ${notificationStatus}",
+                        text: "Ayurvedaa UI ${notificationStatus == 'FAILED' ? 'build failed' : 'build recovered successfully'}.",
                         weight: 'Bolder',
                         wrap: true
                     ],
@@ -55,27 +61,21 @@ def sendTeamsNotification = { String notificationStatus, String branchName ->
     ]
 
     try {
-
-        writeFile(
-            file: notificationFile,
-            text: JsonOutput.toJson(payload)
-        )
+        writeFile(file: notificationFile, text: JsonOutput.toJson(payload))
 
         withCredentials([
-            string(
-                credentialsId: 'teams-jenkins-webhook',
-                variable: 'TEAMS_WEBHOOK_URL'
-            )
+            string(credentialsId: 'teams-jenkins-webhook', variable: 'TEAMS_WEBHOOK_URL')
         ]) {
-
             withEnv(["NOTIFICATION_FILE=${notificationFile}"]) {
-
                 sh '''
                     set +x
+                    set -eu
 
                     HTTP_CODE=$(curl -sS \
                         --connect-timeout 10 \
                         --max-time 30 \
+                        --retry 2 \
+                        --retry-delay 3 \
                         -o /dev/null \
                         -w "%{http_code}" \
                         -H "Content-Type: application/json" \
@@ -85,25 +85,17 @@ def sendTeamsNotification = { String notificationStatus, String branchName ->
                     echo "Teams HTTP response: $HTTP_CODE"
 
                     case "$HTTP_CODE" in
-                        2*)
-                            echo "Teams notification accepted."
-                            ;;
-                        *)
-                            echo "ERROR: Teams notification failed."
-                            exit 1
-                            ;;
+                        2*) echo "Teams notification accepted." ;;
+                        *)  echo "ERROR: Teams notification failed."; exit 1 ;;
                     esac
                 '''
             }
         }
-
     } catch (notificationError) {
-
         echo "WARNING: Teams notification could not be delivered: ${notificationError.getMessage()}"
-
     } finally {
-
-        sh "rm -f '${notificationFile}'"
+        // Best-effort cleanup must not affect the pipeline result.
+        sh(returnStatus: true, script: "rm -f '${notificationFile}'")
     }
 }
 
@@ -175,18 +167,15 @@ timestamps {
 
                 sh '''
                     set -e
-
                     echo "=========================================="
                     echo "Environment Check"
                     echo "=========================================="
-
                     node --version
                     npm --version
                     docker --version
                     git --version
                     command -v ssh
                     command -v scp
-
                     echo "=========================================="
                 '''
             }
@@ -200,13 +189,10 @@ timestamps {
 
                 sh '''
                     set -e
-
                     echo "=========================================="
                     echo "Installing Dependencies"
                     echo "=========================================="
-
                     npm ci
-
                     echo "Dependencies installed successfully."
                 '''
             }
@@ -220,20 +206,15 @@ timestamps {
 
                 sh '''
                     set -e
-
                     echo "=========================================="
                     echo "Building Ayurvedaa UI"
                     echo "=========================================="
-
                     npm run build
-
                     echo "=========================================="
                     echo "Verifying React Build"
                     echo "=========================================="
-
                     test -d dist
                     test -f dist/index.html
-
                     echo "React build completed successfully."
                 '''
             }
@@ -244,7 +225,6 @@ timestamps {
             // =====================================================
 
             if (branchName == 'dev') {
-
 
                 // =================================================
                 // SONARQUBE ANALYSIS
@@ -258,18 +238,15 @@ timestamps {
 
                         sh '''
                             set -e
-
                             echo "=========================================="
                             echo "SonarQube Analysis: Ayurvedaa UI"
                             echo "=========================================="
-
                             "${SONAR_HOME}/bin/sonar-scanner" \
                                 -Dsonar.projectKey=ayurvedaa-ui \
                                 -Dsonar.projectName="Ayurvedaa UI" \
                                 -Dsonar.sources=src \
                                 -Dsonar.exclusions="node_modules/**,dist/**,build/**,coverage/**" \
                                 -Dsonar.sourceEncoding=UTF-8
-
                             echo "SonarQube analysis completed."
                         '''
                     }
@@ -284,15 +261,12 @@ timestamps {
 
                     sh '''
                         set -e
-
                         echo "=========================================="
                         echo "Verifying Deployment Files"
                         echo "=========================================="
-
                         test -f Dockerfile
                         test -f nginx.conf
                         test -f docker-compose.yml
-
                         echo "Dockerfile found."
                         echo "nginx.conf found."
                         echo "docker-compose.yml found."
@@ -316,17 +290,15 @@ timestamps {
 
                         sh '''
                             set -eu
-
                             echo "=========================================="
                             echo "Docker Hub Login"
                             echo "=========================================="
-
                             mkdir -p "$DOCKER_CONFIG"
                             chmod 700 "$DOCKER_CONFIG"
 
                             login_docker() {
                                 printf '%s' "$DOCKER_PASSWORD" |
-                                    docker login \
+                                    docker --config "$DOCKER_CONFIG" login \
                                         --username "$DOCKER_USERNAME" \
                                         --password-stdin
                             }
@@ -341,11 +313,8 @@ timestamps {
                                     echo "ERROR: Docker Hub login failed after $MAX_ATTEMPTS attempts."
                                     exit 1
                                 fi
-
                                 echo "Docker login failed. Retrying in $WAIT_TIME seconds..."
-
                                 sleep "$WAIT_TIME"
-
                                 ATTEMPT=$((ATTEMPT + 1))
                                 WAIT_TIME=$((WAIT_TIME * 2))
                             done
@@ -364,13 +333,10 @@ timestamps {
 
                     sh '''
                         set -eu
-
                         IMAGE="${IMAGE_NAME}:${IMAGE_TAG}"
-
                         echo "=========================================="
                         echo "Building Ayurvedaa UI Docker Image"
                         echo "=========================================="
-
                         echo "Image: $IMAGE"
 
                         ATTEMPT=1
@@ -382,22 +348,17 @@ timestamps {
                             if docker build -t "$IMAGE" .; then
                                 break
                             fi
-
                             if [ "$ATTEMPT" -ge "$MAX_ATTEMPTS" ]; then
                                 echo "ERROR: Docker build failed after $MAX_ATTEMPTS attempts."
                                 exit 1
                             fi
-
                             echo "Docker build failed. Retrying in $WAIT_TIME seconds..."
-
                             sleep "$WAIT_TIME"
-
                             ATTEMPT=$((ATTEMPT + 1))
                             WAIT_TIME=$((WAIT_TIME * 2))
                         done
 
                         docker image inspect "$IMAGE" >/dev/null
-
                         echo "Docker image built successfully."
                     '''
                 }
@@ -411,13 +372,10 @@ timestamps {
 
                     sh '''
                         set -eu
-
                         IMAGE="${IMAGE_NAME}:${IMAGE_TAG}"
-
                         echo "=========================================="
                         echo "Pushing Image to Docker Hub"
                         echo "=========================================="
-
                         echo "Image: $IMAGE"
 
                         ATTEMPT=1
@@ -426,19 +384,15 @@ timestamps {
 
                         while true
                         do
-                            if docker push "$IMAGE"; then
+                            if docker --config "$DOCKER_CONFIG" push "$IMAGE"; then
                                 break
                             fi
-
                             if [ "$ATTEMPT" -ge "$MAX_ATTEMPTS" ]; then
                                 echo "ERROR: Docker push failed after $MAX_ATTEMPTS attempts."
                                 exit 1
                             fi
-
                             echo "Docker push failed. Retrying in $WAIT_TIME seconds..."
-
                             sleep "$WAIT_TIME"
-
                             ATTEMPT=$((ATTEMPT + 1))
                             WAIT_TIME=$((WAIT_TIME * 2))
                         done
@@ -456,13 +410,10 @@ timestamps {
 
                     sh '''
                         set -eu
-
                         CURRENT_IMAGE="${IMAGE_NAME}:${IMAGE_TAG}"
-
                         echo "=========================================="
                         echo "Jenkins Docker Cleanup"
                         echo "=========================================="
-
                         echo "Keeping: $CURRENT_IMAGE"
 
                         docker images "$IMAGE_NAME" \
@@ -470,7 +421,6 @@ timestamps {
                         while IFS= read -r IMAGE
                         do
                             [ -z "$IMAGE" ] && continue
-
                             if [ "$IMAGE" = "$CURRENT_IMAGE" ]; then
                                 echo "KEEPING: $IMAGE"
                             else
@@ -481,9 +431,7 @@ timestamps {
 
                         echo ""
                         echo "Remaining Ayurvedaa UI images:"
-
                         docker images "$IMAGE_NAME"
-
                         echo "Jenkins cleanup completed."
                     '''
                 }
@@ -491,7 +439,6 @@ timestamps {
 
                 // =================================================
                 // PREPARE APPLICATION SERVER
-                // SSH PRIVATE KEY AUTHENTICATION
                 // =================================================
 
                 stage('Prepare Application Server') {
@@ -506,18 +453,15 @@ timestamps {
 
                         sh '''
                             set -e
-
                             echo "=========================================="
                             echo "Preparing Application Server"
                             echo "=========================================="
-
                             ssh -i "$SSH_KEY" \
                                 -o IdentitiesOnly=yes \
                                 -o BatchMode=yes \
                                 -o StrictHostKeyChecking=yes \
                                 "$SSH_USERNAME@$DEPLOY_SERVER" \
                                 "mkdir -p '$DEPLOY_PATH'"
-
                             echo "Application directory verified."
                         '''
                     }
@@ -526,7 +470,6 @@ timestamps {
 
                 // =================================================
                 // COPY DOCKER COMPOSE
-                // SSH PRIVATE KEY AUTHENTICATION
                 // =================================================
 
                 stage('Copy Docker Compose') {
@@ -541,18 +484,15 @@ timestamps {
 
                         sh '''
                             set -e
-
                             echo "=========================================="
                             echo "Copying Docker Compose"
                             echo "=========================================="
-
                             scp -i "$SSH_KEY" \
                                 -o IdentitiesOnly=yes \
                                 -o BatchMode=yes \
                                 -o StrictHostKeyChecking=yes \
                                 docker-compose.yml \
                                 "$SSH_USERNAME@$DEPLOY_SERVER:$DEPLOY_PATH/docker-compose.yml"
-
                             echo "Docker Compose copied successfully."
                         '''
                     }
@@ -789,7 +729,6 @@ echo "Ayurvedaa UI deployment completed."
 
                         sh '''
                             set -e
-
                             echo "=========================================="
                             echo "Deploying Ayurvedaa UI"
                             echo "=========================================="
@@ -829,7 +768,6 @@ echo "Ayurvedaa UI deployment completed."
 
                 // =================================================
                 // CONTAINER VERIFICATION
-                // SSH PRIVATE KEY AUTHENTICATION
                 // =================================================
 
                 stage('Container Verification') {
@@ -844,16 +782,13 @@ echo "Ayurvedaa UI deployment completed."
 
                         sh '''
                             set -e
-
                             echo "=========================================="
                             echo "Container Verification"
                             echo "=========================================="
-
                             sleep 10
 
                             echo ""
                             echo "===== Docker Compose Status ====="
-
                             ssh -i "$SSH_KEY" \
                                 -o IdentitiesOnly=yes \
                                 -o BatchMode=yes \
@@ -863,7 +798,6 @@ echo "Ayurvedaa UI deployment completed."
 
                             echo ""
                             echo "===== Verify Nginx Configuration ====="
-
                             ssh -i "$SSH_KEY" \
                                 -o IdentitiesOnly=yes \
                                 -o BatchMode=yes \
@@ -873,7 +807,6 @@ echo "Ayurvedaa UI deployment completed."
 
                             echo ""
                             echo "===== HTTP Verification ====="
-
                             ssh -i "$SSH_KEY" \
                                 -o IdentitiesOnly=yes \
                                 -o BatchMode=yes \
@@ -1009,7 +942,6 @@ echo "Ayurvedaa UI image cleanup completed."
 
                         sh '''
                             set -e
-
                             echo "=========================================="
                             echo "Application Server Docker Cleanup"
                             echo "=========================================="
@@ -1070,21 +1002,35 @@ echo "Ayurvedaa UI image cleanup completed."
             // =====================================================
             // RECOVERY NOTIFICATION
             // DEV BRANCH ONLY
+            // SCAN BACK TO THE MOST RECENT SUCCESSFUL BUILD
             // =====================================================
 
             if (branchName == 'dev') {
 
-                def previousResult = currentBuild.previousBuild?.result
+                def failedBuildFound = false
+                def previousBuild = currentBuild.previousBuild
 
-                if (previousResult == 'FAILURE' || previousResult == 'UNSTABLE') {
+                while (previousBuild != null) {
 
-                    echo "Previous build failed or was unstable. Sending recovery notification."
+                    def previousResult = previousBuild.result
 
+                    if (previousResult == 'SUCCESS') {
+                        echo "Reached the last successful build: #${previousBuild.number}"
+                        break
+                    }
+
+                    if (previousResult == 'FAILURE' || previousResult == 'UNSTABLE') {
+                        failedBuildFound = true
+                    }
+
+                    previousBuild = previousBuild.previousBuild
+                }
+
+                if (failedBuildFound) {
+                    echo "A failed or unstable build was found after the last success. Sending recovery notification."
                     sendTeamsNotification('RECOVERED', branchName)
-
                 } else {
-
-                    echo "No previous failed build. Recovery notification skipped."
+                    echo "No failed or unstable build found since the last successful build. Recovery notification skipped."
                 }
             }
 
@@ -1127,11 +1073,8 @@ echo "Ayurvedaa UI image cleanup completed."
             currentBuild.result = 'FAILURE'
 
             if (branchName == 'dev') {
-
                 sendTeamsNotification('FAILED', branchName)
-
             } else {
-
                 echo "Teams notification skipped for non-dev branch."
             }
 
@@ -1142,20 +1085,20 @@ echo "Ayurvedaa UI image cleanup completed."
             // Logout only from this build's isolated Docker config.
             if (branchName == 'dev') {
 
-                sh '''
-                    set +e
-
-                    if [ -n "$DOCKER_CONFIG" ] && [ -d "$DOCKER_CONFIG" ]; then
-                        docker logout
-                        rm -rf "$DOCKER_CONFIG"
-                    fi
-
-                    exit 0
-                '''
+                sh(
+                    returnStatus: true,
+                    script: '''
+                        set +e
+                        if [ -n "$DOCKER_CONFIG" ] && [ -d "$DOCKER_CONFIG" ]; then
+                            docker --config "$DOCKER_CONFIG" logout
+                            rm -rf "$DOCKER_CONFIG"
+                        fi
+                        exit 0
+                    '''
+                )
             }
 
             echo "Cleaning Jenkins workspace..."
-
             cleanWs()
         }
     }
