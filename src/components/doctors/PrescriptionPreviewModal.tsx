@@ -273,9 +273,10 @@ export function PrescriptionPreviewModal({
       ? patient.invoice.doctorCredentials
       : '') ||
     CLINIC_BRANDING.doctorCredentials;
-  const doctorPhone =
+ const doctorPhone =
     consultant?.contactNumber ||
     consultant?.mobileNumber ||
+    resolvedDoctor?.mobileNumber ||
     CLINIC_BRANDING.doctorPhone;
   const diagnosis =
     enriched?.diagnosis?.trim() ||
