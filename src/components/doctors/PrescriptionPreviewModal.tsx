@@ -419,7 +419,7 @@ export function PrescriptionPreviewModal({
               </p>
               <p className="mt-2 text-[#8b8179]">Name / Age / Gender:</p>
               <p className="font-semibold">
-                {patientName} | {age}yrs | {gender}
+                {patientName} | {age} | {gender}
               </p>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <div>
