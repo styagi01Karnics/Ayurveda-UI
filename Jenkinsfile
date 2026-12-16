@@ -118,7 +118,7 @@ timestamps {
 
         env.DEPLOY_SERVER = '45.195.229.15'
         env.DEPLOY_PATH = '/root/ayurvedaa-ui'
-        env.APP_PORT = '6666'
+        env.APP_PORT = '7000'
 
         env.DOCKER_CONFIG = "${env.WORKSPACE}/.docker-config-${env.BUILD_NUMBER}"
 
