@@ -8,7 +8,10 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { RupeeInput } from '@/components/ui/RupeeInput';
 import { Select } from '@/components/ui/Select';
-import { DeleteClinicItemModal } from '@/components/settings/DeleteClinicItemModal';
+import {
+  DeleteClinicItemModal,
+  type ClinicDeleteItemType,
+} from '@/components/settings/DeleteClinicItemModal';
 import { DoctorAvailabilityFields } from '@/components/settings/DoctorAvailabilityFields';
 import {
   ConsultationTypesSection,
@@ -25,18 +28,29 @@ import {
   createDosha,
   createTherapy,
   createTreatmentCategory,
+  deleteDosha,
   deleteTherapy,
+  deleteTreatmentCategory,
   getAllDoshas,
   getAllTherapies,
   getAllTreatmentCategories,
   invalidateBookingDoshasCache,
   updateTherapyStatus,
 } from '@/lib/api/appointments';
-import { createConsultationType, getAllConsultationTypes } from '@/lib/api/consultationTypes';
+import {
+  createConsultationType,
+  deleteConsultationType,
+  getAllConsultationTypes,
+} from '@/lib/api/consultationTypes';
 import { ApiError } from '@/lib/api/client';
-import { createPackageMaster, getAllPackageMasters } from '@/lib/api/packageMasters';
+import {
+  createPackageMaster,
+  deletePackageMaster,
+  getAllPackageMasters,
+} from '@/lib/api/packageMasters';
 import {
   createTreatmentPlanMaster,
+  deleteTreatmentPlanMaster,
   getAllTreatmentPlanMasters,
 } from '@/lib/api/treatmentPlanMasters';
 import {
@@ -79,11 +93,10 @@ import type {
   ClinicTreatmentCategoryRecord,
 } from '@/types';
 
-type DeleteTarget =
-  | { type: 'Doctor'; record: ClinicDoctorRecord }
-  | { type: 'Therapy'; record: ClinicTherapyRecord }
-  | { type: 'Therapist'; record: ClinicTherapistRecord }
-  | null;
+type DeleteTarget = {
+  type: ClinicDeleteItemType;
+  record: { id: string; name: string };
+} | null;
 
 function toApiStatus(status: ClinicStatus): 'ACTIVE' | 'INACTIVE' {
   return status === 'Active' ? 'ACTIVE' : 'INACTIVE';
@@ -180,26 +193,23 @@ export function ClinicSettingsTab() {
 
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;
+    const { type, record } = deleteTarget;
     try {
-      if (deleteTarget.type === 'Doctor') {
-        await deleteDoctor(deleteTarget.record.id);
-        showToast({
-          title: 'Doctor has been deleted',
-          message: `${deleteTarget.record.name} was removed from the database.`,
-        });
-      } else if (deleteTarget.type === 'Therapy') {
-        await deleteTherapy(deleteTarget.record.id);
-        showToast({
-          title: 'Therapy has been deleted',
-          message: `${deleteTarget.record.name} was removed from the database.`,
-        });
-      } else if (deleteTarget.type === 'Therapist') {
-        await deleteTherapist(deleteTarget.record.id);
-        showToast({
-          title: 'Therapist has been deleted',
-          message: `${deleteTarget.record.name} was removed from the database.`,
-        });
-      }
+      if (type === 'Doctor') await deleteDoctor(record.id);
+      else if (type === 'Therapy') await deleteTherapy(record.id);
+      else if (type === 'Therapist') await deleteTherapist(record.id);
+      else if (type === 'Treatment Category') await deleteTreatmentCategory(record.id);
+      else if (type === 'Consultation Type') await deleteConsultationType(record.id);
+      else if (type === 'Treatment Plan') await deleteTreatmentPlanMaster(record.id);
+      else if (type === 'Package') await deletePackageMaster(record.id);
+      else await deleteDosha(record.id);
+
+      if (type === 'Dosha') invalidateBookingDoshasCache();
+
+      showToast({
+        title: `${type} has been deleted`,
+        message: `${record.name} was removed from the database.`,
+      });
       await reload();
     } catch (err) {
       showToast({
@@ -261,6 +271,9 @@ export function ClinicSettingsTab() {
       <div className="space-y-6">
         <TreatmentCategoriesSection
           categories={data.categories}
+          onDelete={(record) =>
+            setDeleteTarget({ type: 'Treatment Category', record })
+          }
           onAdd={async (values) => {
             try {
               await createTreatmentCategory({
@@ -400,6 +413,9 @@ export function ClinicSettingsTab() {
 
         <ConsultationTypesSection
           records={data.consultationTypes}
+          onDelete={(record) =>
+            setDeleteTarget({ type: 'Consultation Type', record })
+          }
           onAdd={async (values) => {
             try {
               await createConsultationType({
@@ -425,6 +441,9 @@ export function ClinicSettingsTab() {
 
         <TreatmentPlanMastersSection
           records={data.treatmentPlans}
+          onDelete={(record) =>
+            setDeleteTarget({ type: 'Treatment Plan', record })
+          }
           onAdd={async (values) => {
             try {
               await createTreatmentPlanMaster({
@@ -450,6 +469,7 @@ export function ClinicSettingsTab() {
 
         <PackageMastersSection
           records={data.packageMasters}
+          onDelete={(record) => setDeleteTarget({ type: 'Package', record })}
           onAdd={async (values) => {
             try {
               await createPackageMaster({
@@ -476,6 +496,7 @@ export function ClinicSettingsTab() {
 
         <DoshasSection
           records={data.doshas}
+          onDelete={(record) => setDeleteTarget({ type: 'Dosha', record })}
           onAdd={async (values) => {
             try {
               await createDosha({
@@ -567,9 +588,11 @@ function SettingsTableHead({ columns }: { columns: string[] }) {
 function TreatmentCategoriesSection({
   categories,
   onAdd,
+  onDelete,
 }: {
   categories: ClinicTreatmentCategoryRecord[];
   onAdd: (values: ClinicCategoryFormValues) => void | Promise<void>;
+  onDelete: (record: ClinicTreatmentCategoryRecord) => void;
 }) {
   const {
     register,
@@ -628,7 +651,13 @@ function TreatmentCategoriesSection({
                 <td className="px-4 py-4 text-[#422C23]">{index + 1}.</td>
                 <td className="px-4 py-4 font-medium text-[#422C23]">{category.name}</td>
                 <td className="px-4 py-4 text-[#422C23]">{category.description}</td>
-                <td className="px-4 py-4 text-[#838A9A]">—</td>
+                <td className="px-4 py-4">
+                  <SettingsActionButton
+                    label={`Delete ${category.name}`}
+                    variant="delete"
+                    onClick={() => onDelete(category)}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>

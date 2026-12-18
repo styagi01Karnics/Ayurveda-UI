@@ -1,6 +1,6 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Plus } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import {
@@ -34,12 +34,33 @@ function masterStatusLabel(status?: string): ClinicStatus {
   return status?.toUpperCase() === 'INACTIVE' ? 'Inactive' : 'Active';
 }
 
+function DeleteRowButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#FAF4E5] text-[#422C23] transition-colors hover:bg-danger/10 hover:text-danger"
+    >
+      <Trash2 className="h-4 w-4" strokeWidth={2} />
+    </button>
+  );
+}
+
 export function ConsultationTypesSection({
   records,
   onAdd,
+  onDelete,
 }: {
   records: ClinicConsultationTypeRecord[];
   onAdd: (values: ClinicConsultationTypeFormValues) => void | Promise<void>;
+  onDelete: (record: ClinicConsultationTypeRecord) => void;
 }) {
   const {
     register,
@@ -99,7 +120,12 @@ export function ConsultationTypesSection({
                 <td className="px-4 py-4 text-brown">{index + 1}.</td>
                 <td className="px-4 py-4 font-medium text-brown">{record.name}</td>
                 <td className="px-4 py-4 text-brown">{record.status}</td>
-                <td className="px-4 py-4 text-text-muted">—</td>
+                <td className="px-4 py-4">
+                  <DeleteRowButton
+                    label={`Delete ${record.name}`}
+                    onClick={() => onDelete(record)}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -112,9 +138,11 @@ export function ConsultationTypesSection({
 export function TreatmentPlanMastersSection({
   records,
   onAdd,
+  onDelete,
 }: {
   records: ClinicTreatmentPlanMasterRecord[];
   onAdd: (values: ClinicTreatmentPlanMasterFormValues) => void | Promise<void>;
+  onDelete: (record: ClinicTreatmentPlanMasterRecord) => void;
 }) {
   const {
     register,
@@ -174,7 +202,12 @@ export function TreatmentPlanMastersSection({
                 <td className="px-4 py-4 text-brown">{index + 1}.</td>
                 <td className="px-4 py-4 font-medium text-brown">{record.name}</td>
                 <td className="px-4 py-4 text-brown">{record.status}</td>
-                <td className="px-4 py-4 text-text-muted">—</td>
+                <td className="px-4 py-4">
+                  <DeleteRowButton
+                    label={`Delete ${record.name}`}
+                    onClick={() => onDelete(record)}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -187,9 +220,11 @@ export function TreatmentPlanMastersSection({
 export function PackageMastersSection({
   records,
   onAdd,
+  onDelete,
 }: {
   records: ClinicPackageMasterRecord[];
   onAdd: (values: ClinicPackageMasterFormValues) => void | Promise<void>;
+  onDelete: (record: ClinicPackageMasterRecord) => void;
 }) {
   const {
     register,
@@ -260,7 +295,12 @@ export function PackageMastersSection({
                   {formatCurrency(record.packagePrice)}
                 </td>
                 <td className="px-4 py-4 text-brown">{record.status}</td>
-                <td className="px-4 py-4 text-text-muted">—</td>
+                <td className="px-4 py-4">
+                  <DeleteRowButton
+                    label={`Delete ${record.name}`}
+                    onClick={() => onDelete(record)}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -304,9 +344,11 @@ export function mapPackageMasterToRecord(
 export function DoshasSection({
   records,
   onAdd,
+  onDelete,
 }: {
   records: ClinicDoshaRecord[];
   onAdd: (values: ClinicDoshaFormValues) => void | Promise<void>;
+  onDelete: (record: ClinicDoshaRecord) => void;
 }) {
   const {
     register,
@@ -398,7 +440,12 @@ export function DoshasSection({
                     {record.characteristics}
                   </td>
                   <td className="px-4 py-4 text-brown">{record.status}</td>
-                  <td className="px-4 py-4 text-text-muted">—</td>
+                  <td className="px-4 py-4">
+                    <DeleteRowButton
+                      label={`Delete ${record.name}`}
+                      onClick={() => onDelete(record)}
+                    />
+                  </td>
                 </tr>
               ))
             )}

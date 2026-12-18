@@ -168,6 +168,7 @@ vi.mock('@/lib/api/appointments', () => ({
     categoryCode: null,
     ...payload,
   })),
+  deleteTreatmentCategory: vi.fn(async () => undefined),
   getAllTherapies: vi.fn(async () =>
     initialClinicTherapies.map((t) => ({
       id: t.id,
@@ -539,6 +540,7 @@ vi.mock('@/lib/api/appointments', () => ({
   ]),
   getDoshaById: vi.fn(),
   createDosha: vi.fn(),
+  deleteDosha: vi.fn(async () => undefined),
   createMedicalAssessment: vi.fn(async () => ({ patientId: '37944397' })),
   createMedicalAssessmentWithDocuments: vi.fn(async () => ({
     patientId: '37944397',
@@ -719,6 +721,7 @@ vi.mock('@/lib/api/consultationTypes', () => ({
   ]),
   getConsultationTypeById: vi.fn(),
   createConsultationType: vi.fn(),
+  deleteConsultationType: vi.fn(async () => undefined),
 }));
 
 vi.mock('@/lib/api/treatmentPlanMasters', () => ({
@@ -730,6 +733,7 @@ vi.mock('@/lib/api/treatmentPlanMasters', () => ({
   ]),
   getTreatmentPlanMasterById: vi.fn(),
   createTreatmentPlanMaster: vi.fn(),
+  deleteTreatmentPlanMaster: vi.fn(async () => undefined),
 }));
 
 vi.mock('@/lib/api/packageMasters', () => ({
@@ -741,6 +745,7 @@ vi.mock('@/lib/api/packageMasters', () => ({
   ]),
   getPackageMasterById: vi.fn(),
   createPackageMaster: vi.fn(),
+  deletePackageMaster: vi.fn(async () => undefined),
 }));
 
 vi.mock('@/lib/api/medicines', () => ({

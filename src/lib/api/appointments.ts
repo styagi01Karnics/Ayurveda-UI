@@ -47,6 +47,12 @@ export function createTreatmentCategory(
   });
 }
 
+export function deleteTreatmentCategory(categoryId: string) {
+  return apiRequest<void>(url(ep.treatmentCategories.getById(categoryId)), {
+    method: 'DELETE',
+  });
+}
+
 // ── Therapies ────────────────────────────────────────────────────────────────
 
 export function getAllTherapies(status: 'ACTIVE' | 'INACTIVE' = 'ACTIVE') {
@@ -329,6 +335,12 @@ export function createDosha(payload: CreateDoshaPayload) {
   return apiRequest<DoshaDto>(url(ep.doshas.create), {
     method: 'POST',
     body: payload,
+  });
+}
+
+export function deleteDosha(doshaId: string) {
+  return apiRequest<void>(url(ep.doshas.getById(doshaId)), {
+    method: 'DELETE',
   });
 }
 

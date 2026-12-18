@@ -27,3 +27,9 @@ export function createPackageMaster(payload: CreatePackageMasterPayload) {
     body: payload,
   });
 }
+
+export function deletePackageMaster(id: string) {
+  return apiRequest<void>(url(ep.getById(id)), {
+    method: 'DELETE',
+  });
+}

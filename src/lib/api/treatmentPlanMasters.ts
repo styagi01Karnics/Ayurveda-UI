@@ -29,3 +29,9 @@ export function createTreatmentPlanMaster(
     body: payload,
   });
 }
+
+export function deleteTreatmentPlanMaster(id: string) {
+  return apiRequest<void>(url(ep.getById(id)), {
+    method: 'DELETE',
+  });
+}

@@ -1,11 +1,21 @@
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { UI_MESSAGES } from '@/lib/uiMessages';
 
+export type ClinicDeleteItemType =
+  | 'Doctor'
+  | 'Therapy'
+  | 'Therapist'
+  | 'Treatment Category'
+  | 'Consultation Type'
+  | 'Treatment Plan'
+  | 'Package'
+  | 'Dosha';
+
 interface DeleteClinicItemModalProps {
   open: boolean;
   onClose: () => void;
   onConfirm: () => void;
-  itemType: 'Doctor' | 'Therapy' | 'Therapist';
+  itemType: ClinicDeleteItemType;
 }
 
 export function DeleteClinicItemModal({
