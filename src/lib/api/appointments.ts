@@ -122,8 +122,9 @@ export function updateTherapy(
  * Appointment booking list tabs.
  * ACTIVE = non-closed bookings, or closed bookings that already have a follow-up.
  * INACTIVE = cancelled/completed bookings with no follow-up linked via sourceBookingId.
+ * ALL = every appointment patient (used by Generate Invoice lookup).
  */
-export type PatientListTab = 'ACTIVE' | 'INACTIVE';
+export type PatientListTab = 'ACTIVE' | 'INACTIVE' | 'ALL';
 
 export interface AppointmentPatientsQuery {
   statusTab: PatientListTab;

@@ -26,6 +26,7 @@ export interface UserResponse {
   userCode?: string;
   profession?: string;
   doctorId?: string;
+  photoUrl?: string | null;
 }
 
 export interface TenantResponse {
@@ -211,7 +212,7 @@ export function getMe() {
   return apiRequest<UserResponse>(url(ep.me));
 }
 
-export function updateMe(payload: { fullName?: string }) {
+export function updateMe(payload: { fullName?: string; photoUrl?: string }) {
   return apiRequest<UserResponse>(url(ep.me), {
     method: 'PUT',
     body: payload,

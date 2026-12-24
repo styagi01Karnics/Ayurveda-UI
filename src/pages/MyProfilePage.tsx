@@ -151,6 +151,11 @@ export function MyProfilePage() {
 
   const [logoError, setLogoError] = useState<string | null>(null);
   const [logoSaving, setLogoSaving] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | undefined>();
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  const profilePhotoUrl =
+    data.user?.photoUrl?.trim() || data.tenant?.photoUrl?.trim() || undefined;
 
   const onLogoChange = async (file: File | undefined) => {
     setLogoError(null);
@@ -182,10 +187,35 @@ export function MyProfilePage() {
     }
   };
 
+  const onPhotoChange = (file: File | undefined) => {
+    setPhotoError(null);
+    if (!file) {
+      setPhotoFile(undefined);
+      return;
+    }
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Photo must be an image');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError('File must be under 5MB');
+      return;
+    }
+    setPhotoFile(file);
+  };
+
   const onSubmit = async (values: ProfileFormValues) => {
     try {
       if (storedUser?.id || data.user?.id) {
-        await updateMe({ fullName: values.fullName });
+        const photoUrl = photoFile
+          ? await fileToDataUrl(photoFile)
+          : profilePhotoUrl;
+        await updateMe({
+          fullName: values.fullName,
+          photoUrl: photoUrl ?? '',
+        });
+        setPhotoFile(undefined);
+        reload();
       }
       showToast({
         title: 'Profile Updated',
@@ -334,8 +364,9 @@ export function MyProfilePage() {
               <FileUpload
                 label="Your Photo"
                 editOnly
-                previewUrl={data.tenant?.photoUrl ?? undefined}
-                onChange={() => undefined}
+                previewUrl={profilePhotoUrl}
+                error={photoError ?? undefined}
+                onChange={onPhotoChange}
               />
             </div>
           </Card>

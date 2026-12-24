@@ -187,7 +187,7 @@ export interface DoctorScheduleItem {
   patient: string;
   patientDetailId: string;
   visitType: VisitType;
-  status: 'Scheduled' | 'Completed' | 'In Consultation';
+  status: 'Scheduled' | 'Completed' | 'In Consultation' | 'Not Visited';
   slotTime?: string;
   bookingTime?: string;
   /** Epoch ms for the scheduled start (today + slot time). */
@@ -231,7 +231,7 @@ export interface AppointmentRecord {
   visitType: VisitType;
   appointmentDate: string;
   dateCreated: string;
-  status: 'Scheduled' | 'Completed' | 'Cancelled';
+  status: 'Scheduled' | 'Completed' | 'Cancelled' | 'Not Visited';
   patientId?: string;
   assignedDoctorId?: string;
   registrationDate?: string;

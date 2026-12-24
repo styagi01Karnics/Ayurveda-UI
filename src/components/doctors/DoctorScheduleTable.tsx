@@ -119,6 +119,8 @@ function StatusText({
       ? 'text-[#2E7D32]'
       : status === 'In Consultation'
         ? 'text-[#EAB308]'
-        : 'text-text-muted';
+        : status === 'Not Visited'
+          ? 'text-[#B45309]'
+          : 'text-text-muted';
   return <span className={cn('text-xs font-semibold', color)}>{status}</span>;
 }

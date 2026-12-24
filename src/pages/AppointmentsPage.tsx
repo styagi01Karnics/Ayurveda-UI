@@ -90,6 +90,8 @@ function toApiBookingStatus(status: string): string {
       return 'COMPLETED';
     case 'Cancelled':
       return 'CANCELLED';
+    case 'Not Visited':
+      return 'NOT_VISITED';
     default:
       return 'ALL';
   }

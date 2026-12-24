@@ -199,48 +199,76 @@ export interface SendInvoicePaymentLinkResult {
   emailSent: boolean;
 }
 
+function isOpenPaymentLink(row: PaymentLinkDto): boolean {
+  const status = String(row.status ?? 'SHARED').toUpperCase();
+  return Boolean(row.id) && (status === 'SHARED' || status === 'OPEN');
+}
+
+function pickInvoicePaymentLink(
+  links: PaymentLinkDto[],
+  preferredId?: string,
+): PaymentLinkDto | undefined {
+  if (preferredId) {
+    const match = links.find((row) => row.id === preferredId);
+    if (match) return match;
+  }
+  return links.find(isOpenPaymentLink) ?? links[0];
+}
+
+async function resendOpenInvoicePaymentLink(
+  invoiceId: string,
+): Promise<SendInvoicePaymentLinkResult | null> {
+  const existing = await getPaymentLinksByInvoice(invoiceId).catch(
+    () => [] as PaymentLinkDto[],
+  );
+  const openLink = existing.find(isOpenPaymentLink);
+  if (!openLink?.id) return null;
+
+  const resent = await resendPaymentLinkEmail(openLink.id).catch(
+    () => openLink,
+  );
+  return {
+    link: resent,
+    payUrl: resolvePaymentLinkUrl(resent) ?? resolvePaymentLinkUrl(openLink),
+    resent: true,
+    emailSent: resent.emailSent !== false,
+  };
+}
+
 /**
  * Create a payment link (or resend an existing OPEN link) using the how-to payload.
+ * POST first, then GET the invoice's links.
  */
 export async function sendInvoicePaymentLink(
   input: SendInvoicePaymentLinkInput,
 ): Promise<SendInvoicePaymentLinkResult> {
-  const existing = await getPaymentLinksByInvoice(input.invoiceId).catch(
-    () => [] as PaymentLinkDto[],
-  );
-  const openLink = existing.find((row) => {
-    const status = String(row.status ?? 'SHARED').toUpperCase();
-    return Boolean(row.id) && (status === 'SHARED' || status === 'OPEN');
-  });
+  try {
+    const created = await createPaymentLink({
+      invoiceId: input.invoiceId,
+      amount: input.amount,
+      firstName: input.firstName,
+      email: input.email,
+      phone: input.phone,
+      sendEmail: input.sendEmail ?? true,
+      upiQr: input.upiQr ?? false,
+    });
 
-  if (openLink?.id) {
-    const resent = await resendPaymentLinkEmail(openLink.id).catch(
-      () => openLink,
+    const existing = await getPaymentLinksByInvoice(input.invoiceId).catch(
+      () => [] as PaymentLinkDto[],
     );
+    const link = pickInvoicePaymentLink(existing, created.id) ?? created;
+
     return {
-      link: resent,
-      payUrl: resolvePaymentLinkUrl(resent) ?? resolvePaymentLinkUrl(openLink),
-      resent: true,
-      emailSent: resent.emailSent !== false,
+      link: { ...created, ...link },
+      payUrl: resolvePaymentLinkUrl(link) ?? resolvePaymentLinkUrl(created),
+      resent: false,
+      emailSent: (link.emailSent ?? created.emailSent) === true,
     };
+  } catch (error) {
+    const resent = await resendOpenInvoicePaymentLink(input.invoiceId);
+    if (resent) return resent;
+    throw error;
   }
-
-  const link = await createPaymentLink({
-    invoiceId: input.invoiceId,
-    amount: input.amount,
-    firstName: input.firstName,
-    email: input.email,
-    phone: input.phone,
-    sendEmail: input.sendEmail ?? true,
-    upiQr: input.upiQr ?? false,
-  });
-
-  return {
-    link,
-    payUrl: resolvePaymentLinkUrl(link),
-    resent: false,
-    emailSent: link.emailSent === true,
-  };
 }
 
 export function getPayments() {

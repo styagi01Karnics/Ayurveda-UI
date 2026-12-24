@@ -4,6 +4,7 @@ const STATUS_COLORS: Record<AppointmentRecord['status'], string> = {
   Scheduled: 'bg-[#2E7D32]/10 border-[#2E7D32] text-[#2E7D32]',
   Completed: 'bg-[#2E7D32]/10 border-[#2E7D32] text-[#2E7D32]',
   Cancelled: 'bg-rose-100 border-rose-400 text-rose-900',
+  'Not Visited': 'bg-amber-50 border-amber-400 text-amber-900',
 };
 
 export interface CalendarWeekDay {
