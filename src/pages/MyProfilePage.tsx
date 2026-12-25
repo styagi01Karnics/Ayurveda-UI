@@ -15,7 +15,6 @@ import {
   getTenant,
   getUserById,
   updateMe,
-  updateTenantLogo,
   type TenantResponse,
   type UserResponse,
 } from '@/lib/api/auth';
@@ -168,43 +167,11 @@ export function MyProfilePage() {
     }
   }, [data.user, data.tenant, reset]);
 
-  const [logoError, setLogoError] = useState<string | null>(null);
-  const [logoSaving, setLogoSaving] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | undefined>();
   const [photoError, setPhotoError] = useState<string | null>(null);
 
   const profilePhotoUrl =
     data.user?.photoUrl?.trim() || data.tenant?.photoUrl?.trim() || undefined;
-
-  const onLogoChange = async (file: File | undefined) => {
-    setLogoError(null);
-    if (!file) return;
-    if (file.type !== 'image/png') {
-      setLogoError('Logo must be a PNG image');
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setLogoError('File must be under 5MB');
-      return;
-    }
-    setLogoSaving(true);
-    try {
-      const tenant = await updateTenantLogo(await fileToDataUrl(file));
-      setStoredTenant(mergeTenantResponse(tenant));
-      reload();
-      showToast({
-        title: 'Logo Updated',
-        message: 'Clinic logo has been saved.',
-        time: 'Just now',
-      });
-    } catch (err) {
-      setLogoError(
-        err instanceof ApiError ? err.message : 'Could not save logo. Please try again.',
-      );
-    } finally {
-      setLogoSaving(false);
-    }
-  };
 
   const onPhotoChange = (file: File | undefined) => {
     setPhotoError(null);
@@ -350,11 +317,9 @@ export function MyProfilePage() {
               <FileUpload
                 label="Your Logo"
                 editOnly
-                accept="image/png"
-                disabled={!canEditClinic || logoSaving}
-                error={logoError ?? undefined}
+                disabled
                 previewUrl={getClinicLogoUrl()}
-                onChange={onLogoChange}
+                onChange={() => undefined}
               />
             </div>
           </Card>

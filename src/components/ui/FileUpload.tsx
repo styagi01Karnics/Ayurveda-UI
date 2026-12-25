@@ -89,15 +89,16 @@ export function FileUpload({
           ) : (
             <User className="h-7 w-7 text-gold" />
           )}
-          <button
-            type="button"
-            className="absolute -bottom-0.5 -right-0.5 rounded-full bg-gold p-1 text-white disabled:cursor-not-allowed disabled:opacity-50"
-            onClick={() => inputRef.current?.click()}
-            aria-label={linkLabel}
-            disabled={disabled}
-          >
-            <Pencil className="h-3 w-3" />
-          </button>
+          {disabled ? null : (
+            <button
+              type="button"
+              className="absolute -bottom-0.5 -right-0.5 rounded-full bg-gold p-1 text-white"
+              onClick={() => inputRef.current?.click()}
+              aria-label={linkLabel}
+            >
+              <Pencil className="h-3 w-3" />
+            </button>
+          )}
         </div>
 
         {editOnly ? (
