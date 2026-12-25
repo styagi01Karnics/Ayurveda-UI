@@ -2,6 +2,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { UnderlineTabs } from '@/components/ui/UnderlineTabs';
+import { PatientReportsList } from '@/components/patients/PatientReportsList';
 import { assets } from '@/lib/assets';
 import type { PatientDetail } from '@/types';
 import { formatToDDMMYYYY } from '@/lib/utils';      
@@ -240,45 +241,8 @@ export function MedicalAssessmentTab({ patient }: { patient: PatientDetail }) {
       </SectionBlock>
 
       <SectionBlock title="Reports">
-        <div className="space-y-2">
-          {m.reports.length === 0 ? (
-            <p className="text-sm text-text-muted">No reports uploaded.</p>
-          ) : (
-            m.reports.map((report) => (
-              <ReportRow key={`${report.name}-${report.time}`} {...report} />
-            ))
-          )}
-        </div>
+        <PatientReportsList reports={m.reports} />
       </SectionBlock>
-    </div>
-  );
-}
-
-function ReportRow({
-  name,
-  size,
-  time,
-  type,
-}: {
-  name: string;
-  size: string;
-  time: string;
-  type: 'folder' | 'file';
-}) {
-  return (
-    <div className="app-card flex items-center justify-between rounded-xl px-4 py-3">
-      <div className="flex items-center gap-3">
-        {type === 'folder' ? (
-          <AppIcon src={assets.icons.folder} className="h-5 w-5" />
-        ) : (
-          <AppIcon src={assets.icons.pdf} className="h-5 w-5" />
-        )}
-        <div>
-          <p className={DETAIL_VALUE}>{name}</p>
-          <p className={DETAIL_LABEL}>{time}</p>
-        </div>
-      </div>
-      <Badge variant="gold">{size}</Badge>
     </div>
   );
 }

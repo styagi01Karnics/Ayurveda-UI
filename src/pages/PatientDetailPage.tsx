@@ -30,10 +30,7 @@ import {
 } from '@/lib/api/mappers';
 import { getPatientById } from '@/lib/api/patients';
 import { getTreatmentsByPatientId } from '@/lib/api/treatments';
-import {
-  DOCUMENT_SECTIONS,
-  formatDocumentFileSize,
-} from '@/lib/documentUpload';
+import { mapDocumentToReport } from '@/lib/documentUpload';
 import type { PatientDetailTab } from '@/types/patientDetail';
 
 export function PatientDetailPage() {
@@ -102,15 +99,7 @@ export function PatientDetailPage() {
         medicalAssessment,
         apiPatient.gender,
       );
-      medicalUi.reports = documents.map((document) => ({
-        name: document.fileName,
-        size: formatDocumentFileSize(document.fileSize ?? 0),
-        time:
-          DOCUMENT_SECTIONS.find(
-            (section) => section.type === document.documentType,
-          )?.label ?? document.documentType.replace(/_/g, ' '),
-        type: 'file' as const,
-      }));
+      medicalUi.reports = documents.map(mapDocumentToReport);
       const { billing, invoice } = mapInvoicesToPatientBilling(invoices);
       const doshaName =
         medicalAssessment?.ayurvedicAssessment?.dosha?.name ?? undefined;

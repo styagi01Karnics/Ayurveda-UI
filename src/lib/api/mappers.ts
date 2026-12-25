@@ -645,6 +645,7 @@ export function mapPatientPackageToBillingMembership(
   return {
     packageName: pkg.packageName ?? '—',
     packageMasterId: pkg.packageMasterId,
+    packageId: pkg.id,
     validity: formatDisplayDate(pkg.validity),
     membershipStatus:
       status === 'COMPLETED'
@@ -724,10 +725,13 @@ export function mapMedicalAssessmentDtoToUi(
     investigationPlan: displayOrDash(plan?.investigationAndPlanSuggested),
     planTaken: displayOrDash(plan?.planTaken),
     reports: docs.map((doc) => ({
+      id: doc.id,
       name: doc.fileName || titleCase(doc.documentType) || 'Document',
       size: formatFileSize(doc.fileSize),
       time: titleCase(doc.documentType?.replace(/_/g, ' ')) || 'Uploaded',
       type: 'file' as const,
+      fileType: doc.fileType,
+      downloadUrl: doc.downloadUrl,
     })),
   };
 }

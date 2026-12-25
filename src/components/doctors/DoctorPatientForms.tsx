@@ -1,20 +1,20 @@
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState, type ReactNode } from 'react';
-import { FileText, Folder, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useToast } from '@/app/ToastContext';
 import { DocumentUploadDropzone } from '@/components/ui/DocumentUploadDropzone';
+import { PatientReportsList } from '@/components/patients/PatientReportsList';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { RupeeInput } from '@/components/ui/RupeeInput';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { TagInput } from '@/components/ui/TagInput';
-import { Badge } from '@/components/ui/Badge';
 import { uploadDocument, type DocumentTypeApi } from '@/lib/api/documents';
 import {
   DOCUMENT_SECTIONS,
-  formatDocumentFileSize,
+  mapDocumentToReport,
 } from '@/lib/documentUpload';
 import { resolveErrorMessage, UI_MESSAGES } from '@/lib/uiMessages';
 import { cn } from '@/lib/utils';
@@ -352,7 +352,7 @@ function ReportUploadSection({ patient }: { patient: PatientDetail }) {
 
     for (const file of Array.from(fileList)) {
       try {
-        await uploadDocument(
+        const uploaded = await uploadDocument(
           patient.detailId,
           activeType,
           file,
@@ -360,12 +360,12 @@ function ReportUploadSection({ patient }: { patient: PatientDetail }) {
         );
         successCount += 1;
         setReports((prev) => [
-          {
-            name: file.name,
-            size: formatDocumentFileSize(file.size),
-            time: sectionLabel(activeType),
-            type: 'file' as const,
-          },
+          mapDocumentToReport({
+            ...uploaded,
+            fileName: uploaded.fileName || file.name,
+            fileSize: uploaded.fileSize ?? file.size,
+            documentType: uploaded.documentType || activeType,
+          }),
           ...prev,
         ]);
       } catch (err) {
@@ -417,33 +417,11 @@ function ReportUploadSection({ patient }: { patient: PatientDetail }) {
         onFilesSelected={(files) => void handleFilesSelected(files)}
       />
 
-      <div className="space-y-2">
-        {reports.length === 0 ? (
-          <p className="text-center text-sm text-text-muted">
-            {UI_MESSAGES.empty.uploadFiles}
-          </p>
-        ) : (
-          reports.map((report) => (
-            <div
-              key={`${report.name}-${report.time}`}
-              className="flex items-center justify-between rounded-xl bg-gray-50 px-4 py-3"
-            >
-              <div className="flex items-center gap-3">
-                {report.type === 'folder' ? (
-                  <Folder className="h-5 w-5 text-gold" />
-                ) : (
-                  <FileText className="h-5 w-5 text-gold" />
-                )}
-                <div>
-                  <p className="text-sm font-medium text-brown">{report.name}</p>
-                  <p className="text-xs text-text-muted">{report.time}</p>
-                </div>
-              </div>
-              <Badge variant="gold">{report.size}</Badge>
-            </div>
-          ))
-        )}
-      </div>
+      <PatientReportsList
+        reports={reports}
+        emptyMessage={UI_MESSAGES.empty.uploadFiles}
+        variant="plain"
+      />
     </div>
   );
 }
@@ -600,7 +578,12 @@ export function DoctorBillingForm({
             placeholder="Select package"
             options={masterOptions?.packageMasters ?? []}
             error={errors.packageMasterId?.message}
-            {...register('packageMasterId')}
+            value={watch('packageMasterId') ?? ''}
+            onChange={(event) =>
+              setValue('packageMasterId', event.target.value, {
+                shouldValidate: true,
+              })
+            }
           />
           <Input label="Validity" type="date" error={errors.validity?.message} {...register('validity')} />
           <Select

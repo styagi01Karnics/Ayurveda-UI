@@ -20,10 +20,7 @@ import {
 import { getPatientById } from '@/lib/api/patients';
 import { getTreatmentsByPatientId } from '@/lib/api/treatments';
 import { formatDoctorDegree } from '@/lib/clinicBranding';
-import {
-  DOCUMENT_SECTIONS,
-  formatDocumentFileSize,
-} from '@/lib/documentUpload';
+import { mapDocumentToReport } from '@/lib/documentUpload';
 import type { PatientDetail } from '@/types';
 
 function getAppointmentServiceTypes(
@@ -131,15 +128,7 @@ export async function loadPatientDetail(
     medicalAssessment,
     apiPatient.gender,
   );
-  medicalUi.reports = documents.map((document) => ({
-    name: document.fileName,
-    size: formatDocumentFileSize(document.fileSize ?? 0),
-    time:
-      DOCUMENT_SECTIONS.find(
-        (section) => section.type === document.documentType,
-      )?.label ?? document.documentType.replace(/_/g, ' '),
-    type: 'file' as const,
-  }));
+  medicalUi.reports = documents.map(mapDocumentToReport);
   const { billing, invoice } = mapInvoicesToPatientBilling(invoices);
   const doshaName =
     medicalAssessment?.ayurvedicAssessment?.dosha?.name ?? undefined;
@@ -202,6 +191,25 @@ export async function loadPatientDetail(
       ...billing,
       ...packageBilling,
       ...billingDraft,
+      packageName:
+        packageBilling.packageName ||
+        billingDraft.packageName ||
+        billing.packageName,
+      packageMasterId:
+        packageBilling.packageMasterId ||
+        billingDraft.packageMasterId ||
+        billing.packageMasterId,
+      packageId: packageBilling.packageId || billing.packageId,
+      validity:
+        packageBilling.validity || billingDraft.validity || billing.validity,
+      membershipStatus:
+        packageBilling.membershipStatus ||
+        billingDraft.membershipStatus ||
+        billing.membershipStatus,
+      discountApplied:
+        packageBilling.discountApplied ??
+        billingDraft.discountApplied ??
+        billing.discountApplied,
       serviceType: latestAppointment
         ? appointmentServiceType
         : billingDraft.serviceType || billing.serviceType,

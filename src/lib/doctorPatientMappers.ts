@@ -85,27 +85,42 @@ function toIsoDate(value: string | null | undefined): string {
 
 
 
+  const dmy = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (dmy) {
+    const [, day, month, year] = dmy;
+    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  }
+
+  const monthNames: Record<string, string> = {
+    jan: '01',
+    feb: '02',
+    mar: '03',
+    apr: '04',
+    may: '05',
+    jun: '06',
+    jul: '07',
+    aug: '08',
+    sep: '09',
+    oct: '10',
+    nov: '11',
+    dec: '12',
+  };
+  const named = raw.match(/^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})$/);
+  if (named) {
+    const month = monthNames[named[2].toLowerCase()];
+    if (month) {
+      return `${named[3]}-${month}-${named[1].padStart(2, '0')}`;
+    }
+  }
+
   const parsed = new Date(raw);
 
   if (!Number.isNaN(parsed.getTime())) {
-
-    return parsed.toISOString().slice(0, 10);
-
+    const year = parsed.getFullYear();
+    const month = String(parsed.getMonth() + 1).padStart(2, '0');
+    const day = String(parsed.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
-
-
-
-  const parts = raw.split('/');
-
-  if (parts.length === 3) {
-
-    const [day, month, year] = parts;
-
-    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-
-  }
-
-
 
   return '';
 
@@ -646,6 +661,8 @@ export function applyBillingFormToPatient(
       packageName: values.packageMasterId || patient.billing.packageName,
 
       packageMasterId: values.packageMasterId || patient.billing.packageMasterId,
+
+      packageId: patient.billing.packageId,
 
       validity: values.validity || patient.billing.validity,
 
