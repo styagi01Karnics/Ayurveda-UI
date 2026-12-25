@@ -1226,6 +1226,7 @@ const openPayment = async () => {
           } else {
             const linkResult = await sendInvoicePaymentLink({
               invoiceId: result.id,
+              invoiceNumber: result.invoiceNumber ?? result.invoiceId,
               amount: due,
               firstName,
               email,

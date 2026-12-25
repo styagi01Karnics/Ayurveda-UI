@@ -281,6 +281,7 @@ export function BillingPage() {
     try {
       const result = await sendInvoicePaymentLink({
         invoiceId: pending.invoiceId,
+        invoiceNumber: pending.invoiceRef,
         amount,
         firstName: pending.firstName,
         email: pending.email,
