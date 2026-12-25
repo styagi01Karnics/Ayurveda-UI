@@ -135,7 +135,7 @@ export function Sidebar({ onNavigate, className }: SidebarProps) {
     : getClinicDisplayName();
   const clinicLogo = superAdmin
     ? PLATFORM_BRANDING.logoUrl
-    : getClinicLogoUrl() || assets.brandLogo;
+    : getClinicLogoUrl();
   const visibleItems = navItems.filter((item) => {
     if (item.superAdminOnly) return superAdmin;
     if (item.pageCode) return hasPageAccess(pageCodes, item.pageCode);

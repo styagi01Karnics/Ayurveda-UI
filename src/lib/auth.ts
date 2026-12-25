@@ -1,6 +1,7 @@
 import type { AuthUser } from '@/types';
 import type { AuthTokenResponse, TenantResponse, UserResponse } from '@/lib/api/auth';
 import { clearStoredClinicLocation } from '@/lib/clinicLocations';
+import { assets } from '@/lib/assets';
 import { CLINIC_BRANDING } from '@/lib/clinicBranding';
 import { ALL_PAGE_CODES } from '@/lib/pagePermissions';
 import { formatPersonName } from '@/lib/utils';
@@ -216,12 +217,12 @@ export function getClinicDisplayName(): string {
   return name || CLINIC_BRANDING.name;
 }
 
-export function getClinicLogoUrl(): string | null {
-  return (
-    readPhotoUrl(getStoredTenant()?.logoUrl) ||
-    readPhotoUrl(sessionImages.tenantLogo) ||
-    null
-  );
+/**
+ * Clinic logo for the UI.
+ * Static asset for now; tenant logoUrl will be used once the API is connected.
+ */
+export function getClinicLogoUrl(): string {
+  return assets.brandLogo;
 }
 
 /** Clinic contact block for bills / prescriptions (tenant first, branding fallback). */

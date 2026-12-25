@@ -21,6 +21,7 @@ import {
 } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/client';
 import {
+  getClinicLogoUrl,
   getStoredUser,
   isHospitalAdmin,
   mergeTenantResponse,
@@ -28,7 +29,6 @@ import {
   setStoredTenant,
   syncSessionPhotos,
 } from '@/lib/auth';
-import { assets } from '@/lib/assets';
 import {
   CITIES_BY_STATE,
   CLINIC_TYPES,
@@ -353,7 +353,7 @@ export function MyProfilePage() {
                 accept="image/png"
                 disabled={!canEditClinic || logoSaving}
                 error={logoError ?? undefined}
-                previewUrl={data.tenant?.logoUrl?.trim() || assets.brandLogo}
+                previewUrl={getClinicLogoUrl()}
                 onChange={onLogoChange}
               />
             </div>

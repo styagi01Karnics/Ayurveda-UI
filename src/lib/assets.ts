@@ -31,7 +31,8 @@ import { navIconSet, type NavIconKey } from '@/lib/nav-icons';
 export { navIconSet, type NavIconKey };
 
 export const assets = {
-  brandLogo: '/assets/brand-logo.png',
+  /** Static clinic logo until tenant logoUrl is served by the API. */
+  brandLogo: appLogo,
   karnicsLogo: '/assets/karnics-logo.svg',
   appLogo,
   dosha: {

@@ -10,7 +10,6 @@ import type {
 } from '@/lib/api/prescriptions';
 import { getClinicContactDetails, getClinicDisplayName, getClinicLogoUrl } from '@/lib/auth';
 import { CLINIC_BRANDING, formatDoctorDegree } from '@/lib/clinicBranding';
-import { assets } from '@/lib/assets';
 import { addDaysFromSchedulingOption } from '@/lib/followUpSchedule';
 import { formatPersonName } from '@/lib/utils';
 import type { DoctorPrescriptionValues } from '@/lib/validation/doctorPatient.schema';
@@ -247,7 +246,7 @@ export function PrescriptionPreviewModal({
 
   const clinic = getClinicContactDetails();
   const clinicName = getClinicDisplayName();
-  const clinicLogo = getClinicLogoUrl() || assets.brandLogo;
+  const clinicLogo = getClinicLogoUrl();
   const printReady = Boolean(enriched);
   const info = patient.personalInfo;
   const patientBlock = enriched?.patient;
