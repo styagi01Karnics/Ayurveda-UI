@@ -27,7 +27,11 @@ import { getActivePackageMasters } from '@/lib/api/packageMasters';
 import { getActiveTherapists, mapTherapistSelectOptions } from '@/lib/api/therapists';
 import { getActiveTreatmentPlanMasters } from '@/lib/api/treatmentPlanMasters';
 import { completeAppointment } from '@/lib/api/appointments';
-import { createPackage } from '@/lib/api/packages';
+import {
+  createPackage,
+  updatePackage,
+  updatePackageStatus,
+} from '@/lib/api/packages';
 import { createFollowUp } from '@/lib/api/followUps';
 import { loadPatientDetail } from '@/lib/api/loadPatientDetail';
 import {
@@ -399,17 +403,48 @@ export function DoctorPatientDetailPage() {
         case 'billing': {
           const billingValues = values as DoctorBillingTabValues;
           updated = applyBillingFormToPatient(patient, billingValues);
+          const packageMasterId =
+            billingValues.packageMasterId?.trim() ||
+            patient.billing.packageMasterId?.trim() ||
+            '';
           try {
-            if (billingValues.packageMasterId) {
-              await createPackage({
-                patientId: patient.detailId,
-                packageMasterId: billingValues.packageMasterId,
-                validity: billingValues.validity || '',
-                status: toPatientPackageStatus(
-                  billingValues.membershipStatus,
-                ),
-                discountApplied: Number(billingValues.discountApplied) || 0,
-              });
+            if (packageMasterId) {
+              const status = toPatientPackageStatus(
+                billingValues.membershipStatus,
+              );
+              const discountApplied =
+                Number(billingValues.discountApplied) || 0;
+              const validity = billingValues.validity || '';
+              const savedPackage = patient.billing.packageId
+                ? await updatePackage(patient.billing.packageId, {
+                    packageMasterId,
+                    validity,
+                    discountApplied,
+                  })
+                : await createPackage({
+                    patientId: patient.detailId,
+                    packageMasterId,
+                    validity,
+                    status,
+                    discountApplied,
+                  });
+              if (
+                patient.billing.packageId &&
+                savedPackage.status !== status
+              ) {
+                await updatePackageStatus(savedPackage.id, status);
+              }
+              updated = {
+                ...updated,
+                billing: {
+                  ...updated.billing,
+                  packageId: savedPackage.id,
+                  packageMasterId:
+                    savedPackage.packageMasterId || packageMasterId,
+                  packageName:
+                    savedPackage.packageName || updated.billing.packageName,
+                },
+              };
             }
           } catch (err) {
             showToast({
@@ -534,6 +569,7 @@ export function DoctorPatientDetailPage() {
       return;
     }
     if (submitModeRef.current === 'next' && currentIndex === TAB_ORDER.length - 1) {
+      setIsEditing(false);
       setWorkflowStep(2);
       scrollWorkflowToTop();
       return;
@@ -864,15 +900,17 @@ export function DoctorPatientDetailPage() {
                 >
                   Cancel
                 </Button>
-                <Button
-                  onClick={() => {
-                    submitModeRef.current = 'save';
-                    const form = document.getElementById(getFormId(activeTab)) as HTMLFormElement | null;
-                    form?.requestSubmit();
-                  }}
-                >
-                  Save
-                </Button>
+                {activeTab !== 'billing' ? (
+                  <Button
+                    onClick={() => {
+                      submitModeRef.current = 'save';
+                      const form = document.getElementById(getFormId(activeTab)) as HTMLFormElement | null;
+                      form?.requestSubmit();
+                    }}
+                  >
+                    Save
+                  </Button>
+                ) : null}
               </>
             )}
             <Button

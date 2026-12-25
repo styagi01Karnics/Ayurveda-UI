@@ -1,5 +1,10 @@
 import { apiConfig } from './config';
-import { apiRequest, apiRequestFormData, apiRequestList } from './client';
+import {
+  apiRequest,
+  apiRequestBlob,
+  apiRequestFormData,
+  apiRequestList,
+} from './client';
 import { apiEndpoints } from './endpoints';
 
 const url = (path: string) => `${apiConfig.fileUpload}${path}`;
@@ -43,6 +48,23 @@ export function getDocumentsByPatientId(patientId: string) {
 
 export function getDocumentDownloadUrl(documentId: string) {
   return url(ep.download(documentId));
+}
+
+export function resolveDocumentDownloadUrl(
+  downloadUrl?: string,
+  documentId?: string,
+) {
+  const trimmed = downloadUrl?.trim();
+  if (trimmed) {
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    return url(trimmed.startsWith('/') ? trimmed : `/${trimmed}`);
+  }
+  if (documentId) return getDocumentDownloadUrl(documentId);
+  return '';
+}
+
+export function fetchDocumentFile(downloadUrl: string) {
+  return apiRequestBlob(downloadUrl);
 }
 
 export function deleteDocument(documentId: string) {

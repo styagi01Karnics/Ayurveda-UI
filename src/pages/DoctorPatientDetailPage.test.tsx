@@ -1,10 +1,21 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PageActionContext } from '@/app/PageActionContext';
 import { ToastProvider } from '@/app/ToastContext';
+import {
+  createPackage,
+  getPackagesByPatientId,
+  updatePackage,
+} from '@/lib/api/packages';
 import { DoctorPatientDetailPage } from '@/pages/DoctorPatientDetailPage';
+
+beforeEach(() => {
+  vi.mocked(getPackagesByPatientId).mockResolvedValue([]);
+  vi.mocked(createPackage).mockReset();
+  vi.mocked(updatePackage).mockReset();
+});
 
 function renderPatientDetail() {
   return render(
@@ -49,5 +60,40 @@ describe('DoctorPatientDetailPage', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Create Prescription')).toBeInTheDocument();
     expect(screen.getByLabelText('Diagnosis')).toBeInTheDocument();
+  });
+
+  it('saves billing through the package API on Save & Continue', async () => {
+    vi.mocked(getPackagesByPatientId).mockResolvedValue([
+      {
+        id: 'patient-pkg-1',
+        patientId: '37944397',
+        packageMasterId: 'pkg-1',
+        packageName: 'Gold Membership',
+        validity: '2026-12-31',
+        status: 'COMPLETED',
+        discountApplied: 0,
+      },
+    ]);
+    vi.mocked(updatePackage).mockResolvedValue({
+      id: 'patient-pkg-1',
+      patientId: '37944397',
+      packageMasterId: 'pkg-1',
+      packageName: 'Gold Membership',
+      validity: '2026-12-31',
+      status: 'COMPLETED',
+      discountApplied: 0,
+    });
+
+    const user = userEvent.setup();
+    renderPatientDetail();
+    await user.click(await screen.findByRole('button', { name: 'Billing & Membership' }));
+    await user.click(screen.getByLabelText('Edit patient details'));
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save & Continue' }));
+    await waitFor(() => {
+      expect(updatePackage).toHaveBeenCalledTimes(1);
+    });
+    expect(createPackage).not.toHaveBeenCalled();
+    expect(screen.getByText('Create Prescription')).toBeInTheDocument();
   });
 });

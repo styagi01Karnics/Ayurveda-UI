@@ -85,7 +85,17 @@ export interface PatientMedicalAssessment {
   locomotor?: string;
   investigationPlan?: string;
   planTaken?: string;
-  reports: { name: string; size: string; time: string; type: 'folder' | 'file' }[];
+  reports: PatientReport[];
+}
+
+export interface PatientReport {
+  id?: string;
+  name: string;
+  size: string;
+  time: string;
+  type: 'folder' | 'file';
+  fileType?: string;
+  downloadUrl?: string;
 }
 
 export interface PatientTreatmentFollowUp {
@@ -112,6 +122,8 @@ export interface PatientTreatmentFollowUp {
 export interface PatientBillingMembership {
   packageName: string;
   packageMasterId?: string;
+  /** Existing patient-package record id, used to update membership on save. */
+  packageId?: string;
   validity: string;
   membershipStatus: PatientStatus;
   discountApplied: number;

@@ -22,6 +22,10 @@ function normalizeOption(option: TagOption): { value: string; label: string } {
   return option;
 }
 
+function isNoneTag(tag: string) {
+  return tag.trim().toLowerCase() === 'none';
+}
+
 export function TagInput({
   label,
   value,
@@ -35,7 +39,12 @@ export function TagInput({
   const available = normalized.filter((opt) => !value.includes(opt.value));
 
   const addTag = (tag: string) => {
-    if (!value.includes(tag)) onChange([...value, tag]);
+    if (isNoneTag(tag)) {
+      onChange([tag]);
+      return;
+    }
+    const withoutNone = value.filter((item) => !isNoneTag(item));
+    if (!withoutNone.includes(tag)) onChange([...withoutNone, tag]);
   };
 
   const removeTag = (tag: string) => {

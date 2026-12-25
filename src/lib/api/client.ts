@@ -110,6 +110,28 @@ export async function apiRequest<T>(
   return parsed as T;
 }
 
+/** Authenticated GET that returns a raw file blob (document download). */
+export async function apiRequestBlob(requestUrl: string): Promise<Blob> {
+  const response = await fetch(requestUrl, {
+    headers: {
+      accept: '*/*',
+      ...authHeaders(),
+    },
+  });
+
+  if (!response.ok) {
+    const parsed = await parseJson(response);
+    checkUnauthorized(response.status, parsed);
+    throw new ApiError(
+      messageFromBody(parsed, `Request failed (${response.status})`),
+      response.status,
+      parsed,
+    );
+  }
+
+  return response.blob();
+}
+
 /** Multipart POST — do not set Content-Type; browser adds boundary. */
 export async function apiRequestFormData<T>(
   url: string,

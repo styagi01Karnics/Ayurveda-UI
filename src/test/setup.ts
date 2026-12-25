@@ -858,6 +858,21 @@ vi.mock('@/lib/api/booking', () => ({
   })),
 }));
 
+vi.mock('@/lib/api/documents', () => ({
+  uploadDocument: vi.fn(),
+  getDocumentsByPatientId: vi.fn(async () => []),
+  getDocumentDownloadUrl: vi.fn(
+    (documentId: string) => `/api/v1/documents/${documentId}/download`,
+  ),
+  resolveDocumentDownloadUrl: vi.fn(
+    (downloadUrl?: string, documentId?: string) =>
+      downloadUrl ||
+      (documentId ? `/api/v1/documents/${documentId}/download` : ''),
+  ),
+  fetchDocumentFile: vi.fn(async () => new Blob(['report'], { type: 'application/pdf' })),
+  deleteDocument: vi.fn(async () => undefined),
+}));
+
 vi.mock('@/lib/api/auth', () => ({
   login: vi.fn(async () => ({
     accessToken: 'test-token',

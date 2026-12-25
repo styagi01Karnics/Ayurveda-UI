@@ -90,7 +90,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
       const trigger = triggerRef.current;
       if (!trigger) return;
       const box = trigger.getBoundingClientRect();
-      const menuHeight = 224; // max-h-56 = 224px
+      const menuHeight = menuRef.current?.offsetHeight || 224; // max-h-56 = 224px
       const viewportHeight = window.innerHeight;
       const spaceBelow = viewportHeight - box.bottom;
       const spaceAbove = box.top;
@@ -127,7 +127,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
       }
 
       setMenuBox({
-        top,
+        top: Math.max(8, top),
         left: box.left,
         width: box.width,
         placement: finalPlacement,

@@ -62,6 +62,25 @@ import {
   getTodayIsoDate,
 } from '@/lib/bookingConstraints';
 
+const PHYSICAL_EXAM_FIELD_LABELS = {
+  weight: 'Weight (kg)',
+  height: 'Height (cm)',
+  bmi: 'BMI',
+  ibw: 'IBW (kg)',
+  pulse: 'Pulse (bpm)',
+  bp: 'BP (mmHg)',
+  temperature: 'Temperature (°F)',
+  pallor: 'Pallor (Present / Absent)',
+  icterus: 'Icterus (Present / Absent)',
+  cyanosis: 'Cyanosis (Present / Absent)',
+  lymphNodes: 'Lymph Nodes (Palpable / Non-palpable)',
+  oedema: 'Oedema (Present / Absent)',
+  sensorium: 'Sensorium (Conscious / Oriented)',
+  acidityGas: 'Acidity / Gas (Yes / No)',
+  motion: 'Motion (Normal / Irregular)',
+  micturition: 'Micturition (Normal / Abnormal)',
+} as const;
+
 const EMPTY_THERAPY: PatientStep2Values = {
   treatmentCategory: '',
   recommendedTherapies: [],
@@ -893,8 +912,8 @@ export function CreatePatientModal({
               ).map((field) => (
                 <Input
                   key={field}
-                  label={field.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase())}
-                  placeholder={field}
+                  label={PHYSICAL_EXAM_FIELD_LABELS[field]}
+                  placeholder={PHYSICAL_EXAM_FIELD_LABELS[field]}
                   error={step3Form.formState.errors[field]?.message}
                   {...step3Form.register(field)}
                 />
