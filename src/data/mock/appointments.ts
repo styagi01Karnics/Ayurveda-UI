@@ -235,7 +235,7 @@ export const calendarEventDetails: Record<string, CalendarEventDetail> = {
 };
 
 export const APPOINTMENT_FILTER_OPTIONS = {
-  status: ['Scheduled', 'Completed', 'Cancelled'],
+  status: ['Scheduled', 'Completed', 'Cancelled', 'Not Visited'],
   visitType: ['Consultation', 'Therapy'],
   followUpStatus: ['Upcoming', 'Missed', 'Completed', 'Cancelled'],
 } as const;

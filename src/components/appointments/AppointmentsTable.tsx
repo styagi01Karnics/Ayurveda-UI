@@ -110,6 +110,7 @@ function AppointmentStatus({
     Scheduled: 'text-[#EAB308]',
     Completed: 'text-[#2E7D32]',
     Cancelled: 'text-danger',
+    'Not Visited': 'text-[#B45309]',
   };
   return <span className={cn('font-medium', colors[status])}>{status}</span>;
 }

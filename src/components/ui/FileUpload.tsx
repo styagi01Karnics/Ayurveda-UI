@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Building2, CloudUpload, Pencil, Trash2, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -31,6 +31,16 @@ export function FileUpload({
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const previewUrlRef = useRef(previewUrl);
+
+  useEffect(() => {
+    if (previewUrlRef.current === previewUrl) return;
+    previewUrlRef.current = previewUrl;
+    if (preview) {
+      URL.revokeObjectURL(preview);
+      setPreview(null);
+    }
+  }, [previewUrl, preview]);
 
   const displayPreview = preview || previewUrl || null;
 

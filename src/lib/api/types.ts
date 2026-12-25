@@ -238,7 +238,8 @@ export type BookingStatus =
   | 'CANCELLED'
   | 'RESCHEDULED'
   | 'IN_CONSULTATION'
-  | 'COMPLETED';
+  | 'COMPLETED'
+  | 'NOT_VISITED';
 
 export interface PatientAppointmentListItemDto {
   bookingId: string;

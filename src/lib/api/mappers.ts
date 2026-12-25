@@ -164,7 +164,8 @@ function normalizeVisitType(
 function normalizeAppointmentStatus(
   raw?: string | null,
 ): AppointmentRecord['status'] {
-  const value = (raw ?? 'SCHEDULED').toUpperCase();
+  const value = (raw ?? 'SCHEDULED').toUpperCase().replace(/[\s-]+/g, '_');
+  if (value.includes('NOT_VISIT')) return 'Not Visited';
   if (value.includes('COMPLETE')) return 'Completed';
   if (value.includes('CANCEL')) return 'Cancelled';
   return 'Scheduled';
@@ -1418,7 +1419,8 @@ function formatSlotTimeDisplay(slotTime?: string | null): string {
 function normalizeDoctorScheduleStatus(
   raw?: string | null,
 ): DoctorScheduleItem['status'] {
-  const value = (raw ?? 'SCHEDULED').toUpperCase();
+  const value = (raw ?? 'SCHEDULED').toUpperCase().replace(/[\s-]+/g, '_');
+  if (value.includes('NOT_VISIT')) return 'Not Visited';
   if (value.includes('COMPLETE')) return 'Completed';
   if (value.includes('IN_CONSULTATION')) return 'In Consultation';
   return 'Scheduled';

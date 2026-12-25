@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/app/ToastContext';
 import { PageShell } from '@/components/layout/PageShell';
@@ -39,6 +39,7 @@ import {
 import { ApiError } from '@/lib/api/client';
 import { getAllPatients, getPatientById } from '@/lib/api/patients';
 import {
+  findNewlyPaidPaymentLinks,
   latestPaymentLinkByInvoice,
   listAllPaymentLinks,
   sendInvoicePaymentLink,
@@ -90,6 +91,9 @@ export function BillingPage() {
   const [pendingPaymentLink, setPendingPaymentLink] =
     useState<PendingPaymentLink | null>(null);
   const [confirmingPaymentLink, setConfirmingPaymentLink] = useState(false);
+  const previousPaymentLinksRef = useRef<PaymentLinkDto[] | null>(null);
+  const paymentCheckInFlightRef = useRef(false);
+  const notifiedPaidInvoiceIdsRef = useRef(new Set<string>());
 
   const { data: records, loading, error, reload } = useAsyncData(
     async () => {
@@ -126,7 +130,12 @@ export function BillingPage() {
     [activeTab, statusFilter],
   );
 
-  const { data: paymentLinks, reload: reloadPaymentLinks } = useAsyncData(
+  const {
+    data: paymentLinks,
+    loading: paymentLinksLoading,
+    reload: reloadPaymentLinks,
+    setData: setPaymentLinks,
+  } = useAsyncData(
     () => listAllPaymentLinks().catch(() => [] as PaymentLinkDto[]),
     [] as PaymentLinkDto[],
     [],
@@ -184,6 +193,81 @@ export function BillingPage() {
   useEffect(() => {
     resetPage();
   }, [activeTab, patientIdQuery, statusFilter, resetPage]);
+
+  const refreshBillingData = useCallback(() => {
+    reload({ silent: true });
+    reloadPaymentLinks({ silent: true });
+  }, [reload, reloadPaymentLinks]);
+
+  const notifyPaidInvoices = useCallback(
+    (paidLinks: PaymentLinkDto[]) => {
+      for (const link of paidLinks) {
+        const record = records.find((item) => item.id === link.invoiceId);
+        const invoiceLabel = record?.invoiceId || link.invoiceId || 'invoice';
+        const patientLabel = record?.patientId ? ` for ${record.patientId}` : '';
+        showToast({
+          title: 'Payment received',
+          message: `User has paid ${invoiceLabel}${patientLabel}.`,
+          time: 'Just now',
+        });
+      }
+    },
+    [records, showToast],
+  );
+
+  useEffect(() => {
+    if (paymentLinksLoading) return;
+    previousPaymentLinksRef.current = paymentLinks;
+  }, [paymentLinks, paymentLinksLoading]);
+
+  useEffect(() => {
+    const checkPaidPaymentLinks = async () => {
+      if (paymentCheckInFlightRef.current || document.hidden) return;
+      paymentCheckInFlightRef.current = true;
+      try {
+        const nextLinks = await listAllPaymentLinks();
+        const previousLinks = previousPaymentLinksRef.current;
+        if (previousLinks) {
+          const newlyPaid = findNewlyPaidPaymentLinks(
+            previousLinks,
+            nextLinks,
+          ).filter((link) => {
+            const invoiceId = link.invoiceId?.trim();
+            if (!invoiceId || notifiedPaidInvoiceIdsRef.current.has(invoiceId)) {
+              return false;
+            }
+            notifiedPaidInvoiceIdsRef.current.add(invoiceId);
+            return true;
+          });
+          if (newlyPaid.length > 0) {
+            notifyPaidInvoices(newlyPaid);
+            refreshBillingData();
+          }
+        }
+        previousPaymentLinksRef.current = nextLinks;
+        setPaymentLinks(nextLinks);
+      } catch {
+        // Keep the current billing table if a background payment check fails.
+      } finally {
+        paymentCheckInFlightRef.current = false;
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void checkPaidPaymentLinks();
+    }, 8000);
+    const handleVisible = () => {
+      if (!document.hidden) void checkPaidPaymentLinks();
+    };
+    document.addEventListener('visibilitychange', handleVisible);
+    window.addEventListener('focus', handleVisible);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisible);
+      window.removeEventListener('focus', handleVisible);
+    };
+  }, [notifyPaidInvoices, refreshBillingData, setPaymentLinks]);
 
   const handleDownload = (record: BillingRecord) => {
     if (record.kind === 'billing-draft') return;
@@ -281,6 +365,7 @@ export function BillingPage() {
     try {
       const result = await sendInvoicePaymentLink({
         invoiceId: pending.invoiceId,
+        invoiceNumber: pending.invoiceRef,
         amount,
         firstName: pending.firstName,
         email: pending.email,

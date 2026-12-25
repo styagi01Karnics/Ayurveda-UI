@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { BillingRecord } from '@/types';
 import type { PaymentLinkDto } from '@/lib/api/payments';
-import { latestPaymentLinkByInvoice } from '@/lib/api/payments';
+import {
+  findNewlyPaidPaymentLinks,
+  latestPaymentLinkByInvoice,
+} from '@/lib/api/payments';
 import { validatePaymentAmount } from './PaymentLinkConfirmModal';
 import {
   canSendPaymentLink,
@@ -66,6 +69,31 @@ describe('validatePaymentAmount', () => {
     expect(validatePaymentAmount('0', 500)).not.toBeNull();
     expect(validatePaymentAmount('-5', 500)).not.toBeNull();
     expect(validatePaymentAmount('501', 500)).not.toBeNull();
+  });
+});
+
+describe('findNewlyPaidPaymentLinks', () => {
+  it('ignores the first snapshot of already paid links', () => {
+    expect(
+      findNewlyPaidPaymentLinks([], [link({ status: 'PAID' })]),
+    ).toEqual([]);
+  });
+
+  it('detects a sent link that became paid', () => {
+    const paid = link({ status: 'PAID' });
+    expect(
+      findNewlyPaidPaymentLinks([link({ status: 'SHARED' })], [paid]),
+    ).toEqual([paid]);
+  });
+
+  it('detects a new paid link after an earlier open link on the same invoice', () => {
+    const paid = link({ id: 'l-2', status: 'PAID' });
+    expect(
+      findNewlyPaidPaymentLinks(
+        [link({ id: 'l-1', status: 'SHARED' })],
+        [paid],
+      ),
+    ).toEqual([paid]);
   });
 });
 

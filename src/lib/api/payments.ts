@@ -11,6 +11,7 @@ const ep = apiEndpoints.payments;
  */
 export interface CreatePaymentLinkPayload {
   invoiceId: string;
+  invoiceNumber?: string;
   amount: number;
   firstName: string;
   email: string;
@@ -93,6 +94,9 @@ export function createPaymentLink(payload: CreatePaymentLinkPayload) {
     method: 'POST',
     body: {
       invoiceId: payload.invoiceId,
+      ...(payload.invoiceNumber?.trim()
+        ? { invoiceNumber: payload.invoiceNumber.trim() }
+        : {}),
       amount: normalizeAmount(payload.amount),
       firstName: payload.firstName.trim(),
       email: payload.email.trim(),
@@ -170,6 +174,62 @@ export function latestPaymentLinkByInvoice(
   return map;
 }
 
+export function isPaidPaymentLink(link: PaymentLinkDto): boolean {
+  return String(link.status ?? '').toUpperCase() === 'PAID';
+}
+
+function paymentLinkKey(link: PaymentLinkDto): string {
+  return (
+    link.id?.trim() ||
+    `${link.invoiceId ?? ''}:${typeof link.token === 'string' ? link.token : ''}`
+  );
+}
+
+/**
+ * Payment links that changed to PAID since the previous billing snapshot.
+ * The first snapshot is only a baseline, so already-paid invoices stay quiet.
+ */
+export function findNewlyPaidPaymentLinks(
+  previous: PaymentLinkDto[],
+  next: PaymentLinkDto[],
+): PaymentLinkDto[] {
+  const previousByKey = new Map(
+    previous.map((link) => [paymentLinkKey(link), link] as const),
+  );
+  const previousOpenInvoices = new Set(
+    previous
+      .filter((link) => isOpenPaymentLink(link) && link.invoiceId)
+      .map((link) => link.invoiceId as string),
+  );
+  const previousPaidInvoices = new Set(
+    previous
+      .filter((link) => isPaidPaymentLink(link) && link.invoiceId)
+      .map((link) => link.invoiceId as string),
+  );
+
+  const newlyPaid: PaymentLinkDto[] = [];
+  const seenInvoices = new Set<string>();
+
+  for (const link of next) {
+    if (!isPaidPaymentLink(link) || !link.invoiceId) continue;
+    if (seenInvoices.has(link.invoiceId)) continue;
+
+    const previousLink = previousByKey.get(paymentLinkKey(link));
+    const becamePaid = Boolean(previousLink) && !isPaidPaymentLink(previousLink!);
+    const paidAfterOpenLink =
+      !previousLink &&
+      previousOpenInvoices.has(link.invoiceId) &&
+      !previousPaidInvoices.has(link.invoiceId);
+
+    if (becamePaid || paidAfterOpenLink) {
+      newlyPaid.push(link);
+      seenInvoices.add(link.invoiceId);
+    }
+  }
+
+  return newlyPaid;
+}
+
 export function getPaymentLinkById(id: string) {
   return apiRequest<PaymentLinkDto>(url(ep.linkById(id)));
 }
@@ -183,6 +243,7 @@ export function resendPaymentLinkEmail(id: string) {
 
 export interface SendInvoicePaymentLinkInput {
   invoiceId: string;
+  invoiceNumber?: string;
   amount: number;
   firstName: string;
   email: string;
@@ -199,34 +260,33 @@ export interface SendInvoicePaymentLinkResult {
   emailSent: boolean;
 }
 
+function isOpenPaymentLink(row: PaymentLinkDto): boolean {
+  const status = String(row.status ?? 'SHARED').toUpperCase();
+  return Boolean(row.id) && (status === 'SHARED' || status === 'OPEN');
+}
+
+function pickInvoicePaymentLink(
+  links: PaymentLinkDto[],
+  preferredId?: string,
+): PaymentLinkDto | undefined {
+  if (preferredId) {
+    const match = links.find((row) => row.id === preferredId);
+    if (match) return match;
+  }
+  return links.find(isOpenPaymentLink) ?? links[0];
+}
+
 /**
- * Create a payment link (or resend an existing OPEN link) using the how-to payload.
+ * Always create a new payment link. Reusing an old SHARED link keeps the same
+ * PayU txnid, and PayU rejects retries with "txnid has been used previously".
+ * POST first, then GET the invoice's links.
  */
 export async function sendInvoicePaymentLink(
   input: SendInvoicePaymentLinkInput,
 ): Promise<SendInvoicePaymentLinkResult> {
-  const existing = await getPaymentLinksByInvoice(input.invoiceId).catch(
-    () => [] as PaymentLinkDto[],
-  );
-  const openLink = existing.find((row) => {
-    const status = String(row.status ?? 'SHARED').toUpperCase();
-    return Boolean(row.id) && (status === 'SHARED' || status === 'OPEN');
-  });
-
-  if (openLink?.id) {
-    const resent = await resendPaymentLinkEmail(openLink.id).catch(
-      () => openLink,
-    );
-    return {
-      link: resent,
-      payUrl: resolvePaymentLinkUrl(resent) ?? resolvePaymentLinkUrl(openLink),
-      resent: true,
-      emailSent: resent.emailSent !== false,
-    };
-  }
-
-  const link = await createPaymentLink({
+  const created = await createPaymentLink({
     invoiceId: input.invoiceId,
+    invoiceNumber: input.invoiceNumber,
     amount: input.amount,
     firstName: input.firstName,
     email: input.email,
@@ -235,11 +295,16 @@ export async function sendInvoicePaymentLink(
     upiQr: input.upiQr ?? false,
   });
 
+  const existing = await getPaymentLinksByInvoice(input.invoiceId).catch(
+    () => [] as PaymentLinkDto[],
+  );
+  const link = pickInvoicePaymentLink(existing, created.id) ?? created;
+
   return {
-    link,
-    payUrl: resolvePaymentLinkUrl(link),
+    link: { ...created, ...link },
+    payUrl: resolvePaymentLinkUrl(link) ?? resolvePaymentLinkUrl(created),
     resent: false,
-    emailSent: link.emailSent === true,
+    emailSent: (link.emailSent ?? created.emailSent) === true,
   };
 }
 

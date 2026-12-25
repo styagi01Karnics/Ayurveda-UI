@@ -9,6 +9,156 @@ const AUTH_KEY = 'ganesha_auth_user';
 const TOKEN_KEY = 'ganesha_auth_token';
 const TENANT_KEY = 'ganesha_auth_tenant';
 
+export const AUTH_SESSION_EVENT = 'ganesha-auth-session';
+
+/** In-memory copies of large data-URL photos/logos that may not fit in localStorage. */
+const sessionImages = {
+  userPhoto: undefined as string | undefined,
+  tenantPhoto: undefined as string | undefined,
+  tenantLogo: undefined as string | undefined,
+};
+
+export function notifyAuthSessionChanged(): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new Event(AUTH_SESSION_EVENT));
+}
+
+export function readPhotoUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed || undefined;
+}
+
+function isDataUrl(value: string | undefined): boolean {
+  return Boolean(value?.startsWith('data:'));
+}
+
+function setItemSafe(key: string, value: string): boolean {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function cacheSessionImages(user?: AuthUser | null, tenant?: TenantResponse | null): void {
+  if (user) {
+    sessionImages.userPhoto = readPhotoUrl(user.photoUrl);
+  }
+  if (tenant) {
+    const tenantPhoto = readPhotoUrl(tenant.photoUrl);
+    if (tenantPhoto) sessionImages.tenantPhoto = tenantPhoto;
+    const tenantLogo = readPhotoUrl(tenant.logoUrl);
+    if (tenantLogo) sessionImages.tenantLogo = tenantLogo;
+  }
+}
+
+function clearSessionImages(): void {
+  sessionImages.userPhoto = undefined;
+  sessionImages.tenantPhoto = undefined;
+  sessionImages.tenantLogo = undefined;
+}
+
+function slimUserForStorage(user: AuthUser): AuthUser {
+  if (!isDataUrl(readPhotoUrl(user.photoUrl))) return user;
+  const { photoUrl: _photoUrl, ...rest } = user;
+  return rest;
+}
+
+function slimTenantForStorage(tenant: TenantResponse): TenantResponse {
+  const next = { ...tenant };
+  if (isDataUrl(readPhotoUrl(next.logoUrl))) delete next.logoUrl;
+  if (isDataUrl(readPhotoUrl(next.photoUrl))) delete next.photoUrl;
+  return next;
+}
+
+/** Profile photo from the stored user, then the clinic/tenant photo. */
+export function getProfilePhotoUrl(): string | null {
+  return (
+    readPhotoUrl(getStoredUser()?.photoUrl) ||
+    readPhotoUrl(sessionImages.userPhoto) ||
+    readPhotoUrl(getStoredTenant()?.photoUrl) ||
+    readPhotoUrl(sessionImages.tenantPhoto) ||
+    null
+  );
+}
+
+export function persistProfilePhoto(
+  photoUrl: string | null | undefined,
+  extra?: Partial<AuthUser>,
+): void {
+  const user = getStoredUser();
+  const nextPhoto = readPhotoUrl(photoUrl);
+  if (nextPhoto) {
+    sessionImages.userPhoto = nextPhoto;
+  } else if (photoUrl === null || photoUrl === '') {
+    sessionImages.userPhoto = undefined;
+  }
+  if (!user) {
+    notifyAuthSessionChanged();
+    return;
+  }
+  setStoredUser({
+    ...user,
+    ...extra,
+    photoUrl: nextPhoto,
+  });
+}
+
+/** Prefer the user photo, then the tenant photo from login or GET /auth/tenant. */
+export function resolveProfilePhotoUrl(
+  userPhoto?: unknown,
+  tenantPhoto?: unknown,
+): string | null {
+  const nextUserPhoto = readPhotoUrl(userPhoto);
+  const nextTenantPhoto = readPhotoUrl(tenantPhoto);
+  if (nextUserPhoto || nextTenantPhoto) {
+    return nextUserPhoto || nextTenantPhoto || null;
+  }
+  return getProfilePhotoUrl();
+}
+
+/**
+ * Apply the latest API photos to the session.
+ * A tenant photo is stored on the tenant. When the user payload has no photo,
+ * any previously copied tenant photo is cleared from the user so the UI can
+ * show the latest GET /auth/tenant photoUrl.
+ */
+export function syncSessionPhotos(options: {
+  userPhoto?: unknown;
+  tenant?: TenantResponse | null;
+}): string | null {
+  const userPhoto = readPhotoUrl(options.userPhoto);
+  if (options.tenant) {
+    setStoredTenant(mergeTenantResponse(options.tenant));
+  }
+  if (userPhoto) {
+    persistProfilePhoto(userPhoto);
+  } else if (readPhotoUrl(options.tenant?.photoUrl) || getStoredTenant()?.photoUrl) {
+    persistProfilePhoto(null);
+  }
+  return resolveProfilePhotoUrl(
+    userPhoto,
+    readPhotoUrl(options.tenant?.photoUrl) || getStoredTenant()?.photoUrl,
+  );
+}
+
+export function mergeTenantResponse(
+  incoming: TenantResponse,
+  previous: TenantResponse | null = getStoredTenant(),
+): TenantResponse {
+  return {
+    ...previous,
+    ...incoming,
+    logoUrl: readPhotoUrl(incoming.logoUrl) || readPhotoUrl(previous?.logoUrl) || incoming.logoUrl,
+    photoUrl:
+      readPhotoUrl(incoming.photoUrl) ||
+      readPhotoUrl(previous?.photoUrl) ||
+      incoming.photoUrl,
+  };
+}
+
 export const MOCK_AUTH_TOKEN = 'mock-dev-token';
 
 /** Default credentials for local UI login (no API). */
@@ -22,7 +172,9 @@ export function getStoredUser(): AuthUser | null {
   const raw = localStorage.getItem(AUTH_KEY);
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as AuthUser;
+    const user = JSON.parse(raw) as AuthUser;
+    const photoUrl = readPhotoUrl(user.photoUrl) || readPhotoUrl(sessionImages.userPhoto);
+    return photoUrl ? { ...user, photoUrl } : user;
   } catch {
     return null;
   }
@@ -34,9 +186,24 @@ export function getStoredToken(): string | null {
 
 export function getStoredTenant(): TenantResponse | null {
   const raw = localStorage.getItem(TENANT_KEY);
-  if (!raw) return null;
+  if (!raw) {
+    if (!sessionImages.tenantPhoto && !sessionImages.tenantLogo) return null;
+    return {
+      id: '',
+      tenantCode: '',
+      name: '',
+      status: 'ACTIVE',
+      photoUrl: sessionImages.tenantPhoto,
+      logoUrl: sessionImages.tenantLogo,
+    };
+  }
   try {
-    return JSON.parse(raw) as TenantResponse;
+    const tenant = JSON.parse(raw) as TenantResponse;
+    return {
+      ...tenant,
+      photoUrl: readPhotoUrl(tenant.photoUrl) || sessionImages.tenantPhoto || tenant.photoUrl,
+      logoUrl: readPhotoUrl(tenant.logoUrl) || sessionImages.tenantLogo || tenant.logoUrl,
+    };
   } catch {
     return null;
   }
@@ -50,8 +217,11 @@ export function getClinicDisplayName(): string {
 }
 
 export function getClinicLogoUrl(): string | null {
-  const logo = getStoredTenant()?.logoUrl?.trim();
-  return logo || null;
+  return (
+    readPhotoUrl(getStoredTenant()?.logoUrl) ||
+    readPhotoUrl(sessionImages.tenantLogo) ||
+    null
+  );
 }
 
 /** Clinic contact block for bills / prescriptions (tenant first, branding fallback). */
@@ -88,7 +258,12 @@ export function getClinicContactDetails() {
 }
 
 export function setStoredUser(user: AuthUser): void {
-  localStorage.setItem(AUTH_KEY, JSON.stringify(user));
+  cacheSessionImages(user, null);
+  const payload = JSON.stringify(user);
+  if (!setItemSafe(AUTH_KEY, payload)) {
+    setItemSafe(AUTH_KEY, JSON.stringify(slimUserForStorage(user)));
+  }
+  notifyAuthSessionChanged();
 }
 
 export function setStoredToken(token: string): void {
@@ -96,7 +271,14 @@ export function setStoredToken(token: string): void {
 }
 
 export function setStoredTenant(tenant: unknown): void {
-  localStorage.setItem(TENANT_KEY, JSON.stringify(tenant));
+  const record =
+    tenant && typeof tenant === 'object' ? (tenant as TenantResponse) : null;
+  cacheSessionImages(null, record);
+  const payload = JSON.stringify(tenant);
+  if (!setItemSafe(TENANT_KEY, payload) && record) {
+    setItemSafe(TENANT_KEY, JSON.stringify(slimTenantForStorage(record)));
+  }
+  notifyAuthSessionChanged();
 }
 
 export function setAuthSession(
@@ -128,6 +310,7 @@ export function clearAuthSession(): void {
   clearStoredUser();
   clearStoredTenant();
   clearStoredClinicLocation();
+  clearSessionImages();
 }
 
 /**
@@ -196,6 +379,7 @@ export function mapUserResponseToAuthUser(
       ? [...ALL_PAGE_CODES]
       : (user.pageCodes ?? []),
     status: user.status,
+    photoUrl: readPhotoUrl(user.photoUrl),
   };
 }
 

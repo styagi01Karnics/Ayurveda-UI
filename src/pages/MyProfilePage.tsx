@@ -20,7 +20,14 @@ import {
   type UserResponse,
 } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/client';
-import { getStoredUser, isHospitalAdmin, setStoredTenant } from '@/lib/auth';
+import {
+  getStoredUser,
+  isHospitalAdmin,
+  mergeTenantResponse,
+  persistProfilePhoto,
+  setStoredTenant,
+  syncSessionPhotos,
+} from '@/lib/auth';
 import { assets } from '@/lib/assets';
 import {
   CITIES_BY_STATE,
@@ -147,10 +154,27 @@ export function MyProfilePage() {
     const mapped = mapProfileFromApi(data.user, data.tenant);
     setCityOptions(citiesForState(mapped.state, mapped.city));
     reset(mapped);
+    if (data.tenant) {
+      setStoredTenant(mergeTenantResponse(data.tenant));
+    }
+    syncSessionPhotos({
+      userPhoto: data.user?.photoUrl,
+      tenant: data.tenant,
+    });
+    if (data.user?.fullName) {
+      persistProfilePhoto(data.user.photoUrl ?? null, {
+        fullName: data.user.fullName,
+      });
+    }
   }, [data.user, data.tenant, reset]);
 
   const [logoError, setLogoError] = useState<string | null>(null);
   const [logoSaving, setLogoSaving] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | undefined>();
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  const profilePhotoUrl =
+    data.user?.photoUrl?.trim() || data.tenant?.photoUrl?.trim() || undefined;
 
   const onLogoChange = async (file: File | undefined) => {
     setLogoError(null);
@@ -166,7 +190,7 @@ export function MyProfilePage() {
     setLogoSaving(true);
     try {
       const tenant = await updateTenantLogo(await fileToDataUrl(file));
-      setStoredTenant(tenant);
+      setStoredTenant(mergeTenantResponse(tenant));
       reload();
       showToast({
         title: 'Logo Updated',
@@ -182,10 +206,38 @@ export function MyProfilePage() {
     }
   };
 
+  const onPhotoChange = (file: File | undefined) => {
+    setPhotoError(null);
+    if (!file) {
+      setPhotoFile(undefined);
+      return;
+    }
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Photo must be an image');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError('File must be under 5MB');
+      return;
+    }
+    setPhotoFile(file);
+  };
+
   const onSubmit = async (values: ProfileFormValues) => {
     try {
       if (storedUser?.id || data.user?.id) {
-        await updateMe({ fullName: values.fullName });
+        const photoUrl = photoFile
+          ? await fileToDataUrl(photoFile)
+          : profilePhotoUrl;
+        const updated = await updateMe({
+          fullName: values.fullName,
+          photoUrl: photoUrl ?? '',
+        });
+        persistProfilePhoto(updated?.photoUrl?.trim() || photoUrl, {
+          fullName: updated?.fullName || values.fullName,
+        });
+        setPhotoFile(undefined);
+        reload();
       }
       showToast({
         title: 'Profile Updated',
@@ -334,8 +386,9 @@ export function MyProfilePage() {
               <FileUpload
                 label="Your Photo"
                 editOnly
-                previewUrl={data.tenant?.photoUrl ?? undefined}
-                onChange={() => undefined}
+                previewUrl={profilePhotoUrl}
+                error={photoError ?? undefined}
+                onChange={onPhotoChange}
               />
             </div>
           </Card>

@@ -423,7 +423,7 @@ export function GenerateInvoicePage() {
     async () => {
       const [patients, medicines, therapists, therapies, packageMasters] =
         await Promise.all([
-          getAppointmentPatients({ statusTab: 'ACTIVE' }).catch(() => []),
+          getAppointmentPatients({ statusTab: 'ALL' }).catch(() => []),
           getAllMedicines().catch(() => []),
           getActiveTherapists().catch(() => []),
           getAllTherapies().catch(() => []),
@@ -1226,6 +1226,7 @@ const openPayment = async () => {
           } else {
             const linkResult = await sendInvoicePaymentLink({
               invoiceId: result.id,
+              invoiceNumber: result.invoiceNumber ?? result.invoiceId,
               amount: due,
               firstName,
               email,

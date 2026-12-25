@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, KeyRound, LogOut, User , Settings } from 'lucide-react';
+import { ChevronDown, KeyRound, LogOut, User, Settings } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { getStoredTenant, getStoredUser } from '@/lib/auth';
+import { getMe, getTenant } from '@/lib/api/auth';
+import {
+  AUTH_SESSION_EVENT,
+  getProfilePhotoUrl,
+  getStoredTenant,
+  getStoredToken,
+  getStoredUser,
+  isMockAuthToken,
+  readPhotoUrl,
+  syncSessionPhotos,
+} from '@/lib/auth';
 import { cn, formatPersonName } from '@/lib/utils';
 
 interface UserMenuProps {
@@ -11,13 +21,58 @@ interface UserMenuProps {
 
 export function UserMenu({ onChangePassword, onLogout }: UserMenuProps) {
   const [open, setOpen] = useState(false);
+  const [user, setUser] = useState(() => getStoredUser());
+  const [tenant, setTenant] = useState(() => getStoredTenant());
+  const [photoUrl, setPhotoUrl] = useState(() => getProfilePhotoUrl());
+  const [photoFailed, setPhotoFailed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const user = getStoredUser();
-  const tenant = getStoredTenant();
   const role = user?.role ?? 'Admin';
   const name = formatPersonName(user?.fullName) || 'User';
   const clinicCity = tenant?.city?.trim() || '';
   const roleLine = clinicCity ? `${role} | ${clinicCity}` : role;
+  const showPhoto = Boolean(photoUrl) && !photoFailed;
+
+  useEffect(() => {
+    const syncFromSession = () => {
+      setUser(getStoredUser());
+      setTenant(getStoredTenant());
+      setPhotoUrl(getProfilePhotoUrl());
+      setPhotoFailed(false);
+    };
+    window.addEventListener(AUTH_SESSION_EVENT, syncFromSession);
+    window.addEventListener('storage', syncFromSession);
+    return () => {
+      window.removeEventListener(AUTH_SESSION_EVENT, syncFromSession);
+      window.removeEventListener('storage', syncFromSession);
+    };
+  }, []);
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || isMockAuthToken(token)) return;
+
+    let cancelled = false;
+    Promise.all([
+      getMe().catch(() => null),
+      getTenant().catch(() => null),
+    ]).then(([me, clinic]) => {
+      if (cancelled) return;
+      const nextPhoto = syncSessionPhotos({
+        userPhoto: me?.photoUrl,
+        tenant: clinic,
+      });
+      if (!cancelled) {
+        setUser(getStoredUser());
+        setTenant(getStoredTenant());
+        setPhotoUrl(nextPhoto || readPhotoUrl(getProfilePhotoUrl()) || null);
+        setPhotoFailed(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -40,7 +95,16 @@ export function UserMenu({ onChangePassword, onLogout }: UserMenuProps) {
           aria-haspopup="menu"
         >
           <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#FBF6E8] text-gold">
-            <User className="h-5 w-5" aria-hidden="true" />
+            {showPhoto ? (
+              <img
+                src={photoUrl ?? undefined}
+                alt={name}
+                className="h-full w-full object-cover"
+                onError={() => setPhotoFailed(true)}
+              />
+            ) : (
+              <User className="h-5 w-5" aria-hidden="true" />
+            )}
           </div>
           <div className="hidden min-w-0 text-left sm:block">
             <p className="truncate text-sm font-semibold leading-tight text-brown">

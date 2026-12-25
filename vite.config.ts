@@ -10,8 +10,11 @@ import path from 'node:path';
  *
  * Override in `.env.development.local`:
  * VITE_API_GATEWAY_URL=http://localhost:8113
+ *
+ * Live UI is served from :7000, and nginx on that host already proxies /api/v1.
+ * Port 8100 is not reachable from local machines, so the default matches live.
  */
-const DEFAULT_GATEWAY_URL = 'http://45.195.229.15:8100/';
+const DEFAULT_GATEWAY_URL = 'http://45.195.229.15:7000/';
 
 function gatewayProxy(gatewayUrl: string) {
   return {

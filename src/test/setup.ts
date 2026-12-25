@@ -256,7 +256,12 @@ vi.mock('@/lib/api/appointments', () => ({
         bookingStatus: 'COMPLETED',
       },
     ];
-    let rows = query.statusTab === 'INACTIVE' ? inactiveRows : activeRows;
+    let rows =
+      query.statusTab === 'INACTIVE'
+        ? inactiveRows
+        : query.statusTab === 'ALL'
+          ? [...activeRows, ...inactiveRows]
+          : activeRows;
     if (query.search) {
       const q = query.search.toLowerCase();
       rows = rows.filter(
