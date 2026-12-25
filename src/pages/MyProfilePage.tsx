@@ -20,7 +20,14 @@ import {
   type UserResponse,
 } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/client';
-import { getStoredUser, isHospitalAdmin, setStoredTenant } from '@/lib/auth';
+import {
+  getStoredUser,
+  isHospitalAdmin,
+  mergeTenantResponse,
+  persistProfilePhoto,
+  setStoredTenant,
+  syncSessionPhotos,
+} from '@/lib/auth';
 import { assets } from '@/lib/assets';
 import {
   CITIES_BY_STATE,
@@ -147,6 +154,18 @@ export function MyProfilePage() {
     const mapped = mapProfileFromApi(data.user, data.tenant);
     setCityOptions(citiesForState(mapped.state, mapped.city));
     reset(mapped);
+    if (data.tenant) {
+      setStoredTenant(mergeTenantResponse(data.tenant));
+    }
+    syncSessionPhotos({
+      userPhoto: data.user?.photoUrl,
+      tenant: data.tenant,
+    });
+    if (data.user?.fullName) {
+      persistProfilePhoto(data.user.photoUrl ?? null, {
+        fullName: data.user.fullName,
+      });
+    }
   }, [data.user, data.tenant, reset]);
 
   const [logoError, setLogoError] = useState<string | null>(null);
@@ -171,7 +190,7 @@ export function MyProfilePage() {
     setLogoSaving(true);
     try {
       const tenant = await updateTenantLogo(await fileToDataUrl(file));
-      setStoredTenant(tenant);
+      setStoredTenant(mergeTenantResponse(tenant));
       reload();
       showToast({
         title: 'Logo Updated',
@@ -210,9 +229,12 @@ export function MyProfilePage() {
         const photoUrl = photoFile
           ? await fileToDataUrl(photoFile)
           : profilePhotoUrl;
-        await updateMe({
+        const updated = await updateMe({
           fullName: values.fullName,
           photoUrl: photoUrl ?? '',
+        });
+        persistProfilePhoto(updated?.photoUrl?.trim() || photoUrl, {
+          fullName: updated?.fullName || values.fullName,
         });
         setPhotoFile(undefined);
         reload();

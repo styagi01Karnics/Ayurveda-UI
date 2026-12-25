@@ -1,8 +1,10 @@
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { Building2, Megaphone, MessageCircle , UserRoundCog } from 'lucide-react';
 import { assets, type NavIconKey } from '@/lib/assets';
 import {
+  AUTH_SESSION_EVENT,
   getClinicDisplayName,
   getClinicLogoUrl,
   getStoredPageCodes,
@@ -114,6 +116,17 @@ interface SidebarProps {
 }
 
 export function Sidebar({ onNavigate, className }: SidebarProps) {
+  const [sessionTick, setSessionTick] = useState(0);
+  useEffect(() => {
+    const sync = () => setSessionTick((value) => value + 1);
+    window.addEventListener(AUTH_SESSION_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(AUTH_SESSION_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+  void sessionTick;
   const user = getStoredUser();
   const superAdmin = isSuperAdmin(user);
   const pageCodes = superAdmin ? ALL_PAGE_CODES : getStoredPageCodes();

@@ -174,6 +174,62 @@ export function latestPaymentLinkByInvoice(
   return map;
 }
 
+export function isPaidPaymentLink(link: PaymentLinkDto): boolean {
+  return String(link.status ?? '').toUpperCase() === 'PAID';
+}
+
+function paymentLinkKey(link: PaymentLinkDto): string {
+  return (
+    link.id?.trim() ||
+    `${link.invoiceId ?? ''}:${typeof link.token === 'string' ? link.token : ''}`
+  );
+}
+
+/**
+ * Payment links that changed to PAID since the previous billing snapshot.
+ * The first snapshot is only a baseline, so already-paid invoices stay quiet.
+ */
+export function findNewlyPaidPaymentLinks(
+  previous: PaymentLinkDto[],
+  next: PaymentLinkDto[],
+): PaymentLinkDto[] {
+  const previousByKey = new Map(
+    previous.map((link) => [paymentLinkKey(link), link] as const),
+  );
+  const previousOpenInvoices = new Set(
+    previous
+      .filter((link) => isOpenPaymentLink(link) && link.invoiceId)
+      .map((link) => link.invoiceId as string),
+  );
+  const previousPaidInvoices = new Set(
+    previous
+      .filter((link) => isPaidPaymentLink(link) && link.invoiceId)
+      .map((link) => link.invoiceId as string),
+  );
+
+  const newlyPaid: PaymentLinkDto[] = [];
+  const seenInvoices = new Set<string>();
+
+  for (const link of next) {
+    if (!isPaidPaymentLink(link) || !link.invoiceId) continue;
+    if (seenInvoices.has(link.invoiceId)) continue;
+
+    const previousLink = previousByKey.get(paymentLinkKey(link));
+    const becamePaid = Boolean(previousLink) && !isPaidPaymentLink(previousLink!);
+    const paidAfterOpenLink =
+      !previousLink &&
+      previousOpenInvoices.has(link.invoiceId) &&
+      !previousPaidInvoices.has(link.invoiceId);
+
+    if (becamePaid || paidAfterOpenLink) {
+      newlyPaid.push(link);
+      seenInvoices.add(link.invoiceId);
+    }
+  }
+
+  return newlyPaid;
+}
+
 export function getPaymentLinkById(id: string) {
   return apiRequest<PaymentLinkDto>(url(ep.linkById(id)));
 }

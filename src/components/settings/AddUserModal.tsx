@@ -194,8 +194,8 @@ export function AddUserModal({
           {...register('profession')}
         />
         <Input
-          label="User ID"
-          placeholder="User ID"
+          label="Username"
+          placeholder="Username"
           disabled={isEdit}
           readOnly={isEdit}
           className={isEdit ? 'cursor-not-allowed bg-gray-50' : ''}

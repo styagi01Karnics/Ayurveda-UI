@@ -149,10 +149,10 @@ const userDetailFields = {
   userCode: z
     .string()
     .trim()
-    .min(1, 'User Code is required')
-    .min(3, 'User Code must be between 3 and 20 characters')
-    .max(20, 'User Code must be between 3 and 20 characters')
-    .regex(/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]+$/, 'User Code must mix letters and numbers'),
+    .min(1, 'Username is required')
+    .min(3, 'Username must be between 3 and 20 characters')
+    .max(20, 'Username must be between 3 and 20 characters')
+    .regex(/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]+$/, 'Username must mix letters and numbers'),
   doctorId: z.string().optional(),
 };
 
@@ -178,7 +178,7 @@ export type AddUserFormValues = z.infer<typeof addUserSchema>;
 
 export const editUserSchema = z.object({
   ...userDetailFields,
-  userCode: z.string().min(1, 'User Code is required'),
+  userCode: z.string().min(1, 'Username is required'),
 });
 
 export type EditUserFormValues = z.infer<typeof editUserSchema>;

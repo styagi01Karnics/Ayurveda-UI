@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { ApiError } from '@/lib/api/client';
 
+interface ReloadOptions {
+  /** Keep the current rows on screen while the next fetch runs. */
+  silent?: boolean;
+}
+
 interface AsyncState<T> {
   data: T;
   setData: Dispatch<SetStateAction<T>>;
   loading: boolean;
   error: string | null;
-  reload: () => void;
+  reload: (options?: ReloadOptions) => void;
 }
 
 /**
@@ -25,18 +30,26 @@ export function useAsyncData<T>(
   const [tick, setTick] = useState(0);
   const loaderRef = useRef(loader);
   const inflightRef = useRef<{ key: string; promise: Promise<T> } | null>(null);
+  const silentReloadRef = useRef(false);
 
   loaderRef.current = loader;
 
-  const reload = useCallback(() => setTick((value) => value + 1), []);
+  const reload = useCallback((options?: ReloadOptions) => {
+    silentReloadRef.current = Boolean(options?.silent);
+    setTick((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     const key = `${tick}:${deps.map(String).join('|')}`;
+    const silent = silentReloadRef.current;
+    silentReloadRef.current = false;
 
     async function run() {
-      setLoading(true);
-      setError(null);
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
 
       try {
         let promise = inflightRef.current?.key === key
@@ -57,9 +70,12 @@ export function useAsyncData<T>(
         }
 
         const result = await promise;
-        if (!cancelled) setData(result);
-      } catch (err) {
         if (!cancelled) {
+          setData(result);
+          setError(null);
+        }
+      } catch (err) {
+        if (!cancelled && !silent) {
           const message =
             err instanceof ApiError
               ? err.message

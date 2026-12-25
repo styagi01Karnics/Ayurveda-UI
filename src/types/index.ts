@@ -473,6 +473,8 @@ export interface AuthUser {
   status?: string;
   /** Hospital city from login tenant payload (optional). */
   city?: string;
+  /** Profile photo URL or data URL from the user (or tenant fallback). */
+  photoUrl?: string;
 }
 
 export interface SignupFormData {
