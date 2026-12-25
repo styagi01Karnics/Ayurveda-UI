@@ -76,21 +76,29 @@ export function FileUpload({
       <div className="flex items-start gap-3">
         <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gold/10">
           {displayPreview ? (
-            <img src={displayPreview} alt="" className="h-full w-full object-cover" />
+            <img
+              src={displayPreview}
+              alt=""
+              className={cn(
+                'h-full w-full',
+                label.toLowerCase().includes('logo') ? 'object-contain' : 'object-cover',
+              )}
+            />
           ) : label.toLowerCase().includes('logo') ? (
             <Building2 className="h-7 w-7 text-gold" />
           ) : (
             <User className="h-7 w-7 text-gold" />
           )}
-          <button
-            type="button"
-            className="absolute -bottom-0.5 -right-0.5 rounded-full bg-gold p-1 text-white disabled:cursor-not-allowed disabled:opacity-50"
-            onClick={() => inputRef.current?.click()}
-            aria-label={linkLabel}
-            disabled={disabled}
-          >
-            <Pencil className="h-3 w-3" />
-          </button>
+          {disabled ? null : (
+            <button
+              type="button"
+              className="absolute -bottom-0.5 -right-0.5 rounded-full bg-gold p-1 text-white"
+              onClick={() => inputRef.current?.click()}
+              aria-label={linkLabel}
+            >
+              <Pencil className="h-3 w-3" />
+            </button>
+          )}
         </div>
 
         {editOnly ? (

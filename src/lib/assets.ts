@@ -31,6 +31,7 @@ import { navIconSet, type NavIconKey } from '@/lib/nav-icons';
 export { navIconSet, type NavIconKey };
 
 export const assets = {
+  /** Login/signup clinic logo. Static until tenant logoUrl is served by the API. */
   brandLogo: '/assets/brand-logo.png',
   karnicsLogo: '/assets/karnics-logo.svg',
   appLogo,

@@ -26,7 +26,7 @@ export function LoadingState({
       aria-busy="true"
     >
       <img
-        src={assets.appLogo}
+        src={assets.brandLogo}
         alt=""
         className={cn(
           'object-contain opacity-90',
