@@ -937,8 +937,10 @@ vi.mock('@/lib/api/auth', () => ({
     status: 'ACTIVE',
   })),
   getUsers: vi.fn(async () => []),
-  forgotPassword: vi.fn(async () => undefined),
-  resetPassword: vi.fn(),
+  forgotPassword: vi.fn(async () => ({
+    message: 'If an account exists for that Gmail, a reset link has been sent.',
+  })),
+  resetPassword: vi.fn(async () => undefined),
   changePassword: vi.fn(async () => undefined),
   validateToken: vi.fn(),
   registerUser: vi.fn(async () => {

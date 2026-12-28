@@ -10,7 +10,9 @@ import { BootstrapSuperAdminPage } from '@/pages/BootstrapSuperAdminPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { DoctorPatientDetailPage } from '@/pages/DoctorPatientDetailPage';
 import { DoctorsPage } from '@/pages/DoctorsPage';
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
 import { LoginPage } from '@/pages/LoginPage';
+import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { MyProfilePage } from '@/pages/MyProfilePage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { PatientDetailPage } from '@/pages/PatientDetailPage';
@@ -42,6 +44,17 @@ export function AppRoutes() {
           />
           <Route path="/signup" element={<SignupPage />} />
         </Route>
+
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route
+          path="/platform/forgot-password"
+          element={<ForgotPasswordPage />}
+        />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route
+          path="/platform/reset-password"
+          element={<ResetPasswordPage />}
+        />
 
         <Route element={<ProtectedRoute />}>
           <Route element={<DashboardLayout />}>
