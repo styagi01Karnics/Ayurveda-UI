@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BrandHeader } from '@/components/auth/BrandHeader';
 import { DoshaDiagram } from '@/components/auth/DoshaDiagram';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { forgotPassword, login } from '@/lib/api/auth';
+import { login } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/client';
 import {
   DUMMY_LOGIN_CREDENTIALS,
@@ -34,8 +34,6 @@ export function LoginPage() {
   const loginMode: LoginMode = isPlatformLogin ? 'superAdmin' : 'all';
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [forgotBusy, setForgotBusy] = useState(false);
-  const [forgotNotice, setForgotNotice] = useState<string | null>(null);
   const [tenantsLoading, setTenantsLoading] = useState(true);
   const [tenants, setTenants] = useState<PublicTenantDto[]>([]);
   const {
@@ -111,7 +109,6 @@ export function LoginPage() {
 
   const onSubmit = async (values: LoginFormValues) => {
     setSubmitError(null);
-    setForgotNotice(null);
     const usernameOrEmail = values.emailOrUsername.trim();
     const isHospitalLogin = values.mode === 'all';
     const tenantCode = isHospitalLogin
@@ -141,34 +138,9 @@ export function LoginPage() {
     }
   };
 
-  const handleForgotPassword = async () => {
-    setSubmitError(null);
-    setForgotNotice(null);
-    const email = watch('emailOrUsername')?.trim();
-    const clinicCode = watch('tenantCode')?.trim();
-    if (!email) {
-      setSubmitError('Enter your email address first.');
-      return;
-    }
-    if (loginMode === 'all' && !clinicCode) {
-      setSubmitError('Select your clinic location to reset your password.');
-      return;
-    }
-    setForgotBusy(true);
-    try {
-      await forgotPassword({
-        usernameOrEmail: email,
-        tenantCode: loginMode === 'all' ? clinicCode : undefined,
-      });
-      setForgotNotice(
-        'If an account exists for that email, a reset link has been sent.',
-      );
-    } catch {
-      setSubmitError('Could not start password reset. Try again later.');
-    } finally {
-      setForgotBusy(false);
-    }
-  };
+  const forgotPasswordPath = isPlatformLogin
+    ? '/platform/forgot-password'
+    : '/forgot-password';
 
   return (
     <AuthLayout variant="login" aside={<DoshaDiagram />}>
@@ -246,22 +218,18 @@ export function LoginPage() {
               </button>
             </div>
             <div className="-mt-1.5 text-right">
-              <button
-                type="button"
-                disabled={forgotBusy}
-                onClick={() => void handleForgotPassword()}
-                className="text-[12px] text-text-muted hover:text-gold disabled:opacity-60"
+              <Link
+                to={forgotPasswordPath}
+                state={{
+                  email: watch('emailOrUsername')?.trim() || undefined,
+                  tenantCode: watch('tenantCode')?.trim() || undefined,
+                }}
+                className="text-[12px] text-text-muted hover:text-gold"
               >
-                {forgotBusy ? 'Sending…' : 'Forgot password'}
-              </button>
+                Forgot password
+              </Link>
             </div>
           </div>
-
-          {forgotNotice ? (
-            <p className="text-sm text-success" role="status">
-              {forgotNotice}
-            </p>
-          ) : null}
 
           {submitError && (
             <p className="text-sm text-danger" role="alert">

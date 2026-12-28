@@ -99,6 +99,12 @@ export interface ForgotPasswordPayload {
   usernameOrEmail: string;
 }
 
+export interface ForgotPasswordResponse {
+  message: string;
+  resetToken?: string;
+  expiresAt?: string;
+}
+
 export interface ResetPasswordPayload {
   token: string;
   newPassword: string;
@@ -170,10 +176,16 @@ export function registerTenant(payload: RegisterTenantPayload) {
 }
 
 export function forgotPassword(payload: ForgotPasswordPayload) {
-  return apiRequest<{ message: string; resetToken?: string; expiresAt?: string }>(
-    url(ep.forgotPassword),
-    { method: 'POST', body: payload },
-  );
+  const body: ForgotPasswordPayload = {
+    usernameOrEmail: payload.usernameOrEmail.trim(),
+  };
+  if (payload.tenantCode?.trim()) {
+    body.tenantCode = payload.tenantCode.trim();
+  }
+  return apiRequest<ForgotPasswordResponse>(url(ep.forgotPassword), {
+    method: 'POST',
+    body,
+  });
 }
 
 export function resetPassword(payload: ResetPasswordPayload) {

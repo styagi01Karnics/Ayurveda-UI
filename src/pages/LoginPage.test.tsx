@@ -31,6 +31,9 @@ describe('LoginPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Password')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Login' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Forgot password' }),
+    ).toHaveAttribute('href', '/forgot-password');
     expect(screen.queryByRole('link', { name: 'Sign Up' })).not.toBeInTheDocument();
 
     await waitFor(() => {
@@ -51,6 +54,9 @@ describe('LoginPage', () => {
       screen.getByPlaceholderText('Enter your email address'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Sign in to your clinic' })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Forgot password' }),
+    ).toHaveAttribute('href', '/platform/forgot-password');
   });
 
   it('shows validation errors for empty submit', async () => {
