@@ -160,12 +160,10 @@ export function NotificationBell() {
 
   const handleMarkRead = async (notification: NotificationDto) => {
     if (notification.read) return;
+    const readUserId = doctorLogin ? doctorId : loginUserId;
+    if (!readUserId) return;
     try {
-      await markNotificationRead(
-        notification.id,
-        query?.userId,
-        query?.roleId,
-      );
+      await markNotificationRead(notification.id, readUserId);
       setItems((prev) =>
         prev.map((item) =>
           item.id === notification.id

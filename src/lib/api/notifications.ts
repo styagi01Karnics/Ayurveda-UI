@@ -112,13 +112,10 @@ export function sendEmail(payload: SendEmailPayload) {
   });
 }
 
-export function markNotificationRead(id: string, userId?: string, roleId?: string) {
-  const params = new URLSearchParams();
-  if (userId) params.set('userId', userId);
-  if (roleId) params.set('roleId', roleId);
-  const qs = params.toString();
+export function markNotificationRead(id: string, userId: string) {
+  const params = new URLSearchParams({ userId });
   return apiRequest<NotificationDto>(
-    url(`${ep.markRead(id)}${qs ? `?${qs}` : ''}`),
+    url(`${ep.markRead(id)}?${params.toString()}`),
     { method: 'PUT' },
   );
 }
