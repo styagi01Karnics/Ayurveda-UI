@@ -4,7 +4,7 @@ export interface NotificationAudience {
   roleId?: string;
 }
 
-/** Doctor lists use the doctor id in `userId`. Admin lists use `roleId=ADMIN`. */
+/** Doctor lists use the doctor id in `userId`. Admin lists send `roleId=ADMIN` and the login `userId`. */
 export function notificationQueryForRole(input: {
   isDoctor: boolean;
   isAdmin: boolean;
@@ -21,7 +21,9 @@ export function notificationQueryForRole(input: {
     };
   }
   if (input.isAdmin) {
-    return { roleId: 'ADMIN' };
+    const userId = input.userId?.trim();
+    if (!userId) return null;
+    return { roleId: 'ADMIN', userId };
   }
   const userId = input.userId?.trim();
   if (!userId) return null;

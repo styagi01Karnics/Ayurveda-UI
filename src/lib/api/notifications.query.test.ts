@@ -17,15 +17,18 @@ describe('notificationQueryForRole', () => {
     });
   });
 
-  it('sends roleId ADMIN for an admin', () => {
+  it('sends roleId ADMIN and the login user id for an admin', () => {
     expect(
       notificationQueryForRole({
         isDoctor: false,
         isAdmin: true,
-        userId: 'admin-user',
+        userId: '78708373-5b3a-4a7f-a956-fc3bf1ba09dd',
         userCode: 'Admin01',
       }),
-    ).toEqual({ roleId: 'ADMIN' });
+    ).toEqual({
+      roleId: 'ADMIN',
+      userId: '78708373-5b3a-4a7f-a956-fc3bf1ba09dd',
+    });
   });
 
   it('keeps the login user id for other roles', () => {

@@ -451,9 +451,9 @@ export function GenerateInvoicePage() {
   const [therapyItems, setTherapyItems] = useState<TherapyInvoiceLineItem[]>([]);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [selectedChannel, setSelectedChannel] =
-    useState<PaymentChannelId>('via_payment');
+    useState<PaymentChannelId>('cash');
   const [selectedPayment, setSelectedPayment] = useState<PaymentModeId>('upi');
-  const [viaPaymentOpen, setViaPaymentOpen] = useState(true);
+  const [viaPaymentOpen, setViaPaymentOpen] = useState(false);
   const [paymentSuccessOpen, setPaymentSuccessOpen] = useState(false);
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [paymentSuccessDetails, setPaymentSuccessDetails] =
