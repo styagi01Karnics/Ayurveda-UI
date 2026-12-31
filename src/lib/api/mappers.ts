@@ -327,6 +327,7 @@ export function mapPatientToDetail(
     ...summary,
     treatmentStatus: extras?.treatmentStatus ?? 'Pending',
     consultationTypeIds: extras?.consultationTypeIds,
+    hasCompletedAppointment: extras?.hasCompletedAppointment,
     personalInfo: {
       gender: extras?.personalInfo?.gender ?? titleCase(patient.gender ?? ''),
       age: extras?.personalInfo?.age ?? (patient.age != null ? `${patient.age}yrs` : ''),

@@ -191,6 +191,7 @@ export interface BillInvoiceView {
 export interface PatientDetail extends PatientRecord {
   treatmentStatus: 'Under Treatment' | 'Discharged' | 'Pending';
   consultationTypeIds?: string[];
+  hasCompletedAppointment?: boolean;
   personalInfo: PatientPersonalInfo;
   medicalAssessment: PatientMedicalAssessment;
   treatmentFollowUp: PatientTreatmentFollowUp;

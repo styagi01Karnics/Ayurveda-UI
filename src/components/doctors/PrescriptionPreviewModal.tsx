@@ -24,6 +24,7 @@ interface PrescriptionPreviewModalProps {
   enriched?: PrescriptionDto | null;
   submitting?: boolean;
   confirmLabel?: string;
+  printLabel?: string;
 }
 
 function firstNextFollowUp(
@@ -171,6 +172,7 @@ export function PrescriptionPreviewModal({
   enriched = null,
   submitting = false,
   confirmLabel = 'Confirm Prescription',
+  printLabel = 'Print',
 }: PrescriptionPreviewModalProps) {
   const { data: medicines } = useAsyncData(
     async () => {
@@ -534,7 +536,7 @@ export function PrescriptionPreviewModal({
               <Button variant="outline" onClick={onClose}>
                 Close
               </Button>
-              <Button onClick={() => window.print()}>Print</Button>
+              <Button onClick={() => window.print()}>{printLabel}</Button>
             </>
           ) : (
             <>
