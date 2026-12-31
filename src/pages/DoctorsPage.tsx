@@ -30,7 +30,7 @@ import {
 } from '@/lib/api/mappers';
 import { isConsultationNotStartedError } from '@/lib/appointmentAlerts';
 import { assets } from '@/lib/assets';
-import { getStoredUser } from '@/lib/auth';
+import { getStoredUser, isDoctorLogin } from '@/lib/auth';
 import type { DoctorScheduleItem, VisitType } from '@/types';
 
 export function DoctorsPage() {
@@ -50,12 +50,16 @@ export function DoctorsPage() {
 
   const { data, loading, error, reload } = useAsyncData(async () => {
     const currentUser = getStoredUser();
-    const isDoctorLogin = (currentUser?.apiRole ?? '').toUpperCase() === 'DOCTOR';
-    const loginDoctorId = isDoctorLogin
-      ? await resolveLoginDoctorId(currentUser?.userCode, currentUser?.email)
+    const doctorLogin = isDoctorLogin(currentUser);
+    const loginDoctorId = doctorLogin
+      ? await resolveLoginDoctorId(
+          currentUser?.userCode,
+          currentUser?.email,
+          currentUser?.doctorId,
+        )
       : undefined;
 
-    if (isDoctorLogin && !loginDoctorId) {
+    if (doctorLogin && !loginDoctorId) {
       return {
         stats: mapAppointmentStatsToDoctorStats(null),
         schedule: [] as DoctorScheduleItem[],

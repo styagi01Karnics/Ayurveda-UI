@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { resetPassword } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/client';
+import { applyApiFieldErrors } from '@/lib/applyApiFieldErrors';
+import { resolveErrorMessage } from '@/lib/uiMessages';
 import {
   passwordRequirements,
   resetPasswordSchema,
@@ -35,6 +37,7 @@ export function ResetPasswordPage() {
   const {
     register,
     handleSubmit,
+    setError,
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<ResetPasswordFormValues>({
@@ -71,11 +74,12 @@ export function ResetPasswordPage() {
         state: { notice: 'Your password has been reset. Please log in.' },
       });
     } catch (error) {
-      if (error instanceof ApiError) {
-        setSubmitError(error.message);
-        return;
-      }
-      setSubmitError('Could not reset password. Try again later.');
+      applyApiFieldErrors(setError, error);
+      setSubmitError(
+        error instanceof ApiError
+          ? error.message
+          : resolveErrorMessage(error, 'Could not reset password. Try again later.'),
+      );
     }
   });
 

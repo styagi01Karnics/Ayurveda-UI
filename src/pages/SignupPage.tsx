@@ -9,11 +9,10 @@ import { Button } from '@/components/ui/Button';
 import { FileUpload } from '@/components/ui/FileUpload';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { useIndianLocations } from '@/hooks/useIndianLocations';
 import { mockSignup } from '@/lib/auth';
 import {
-  CITIES_BY_STATE,
   CLINIC_TYPES,
-  INDIAN_STATES,
   signupSchema,
   type SignupFormValues,
 } from '@/lib/validation/signup.schema';
@@ -22,7 +21,6 @@ const authField = { fieldVariant: 'auth' as const };
 
 export function SignupPage() {
   const navigate = useNavigate();
-  const [cityOptions, setCityOptions] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
@@ -52,14 +50,14 @@ export function SignupPage() {
   });
 
   const selectedState = watch('state');
+  const selectedCity = watch('city');
+  const { states, cities, citiesLoading } = useIndianLocations(
+    selectedState,
+    selectedCity,
+  );
 
   useEffect(() => {
-    if (selectedState && CITIES_BY_STATE[selectedState]) {
-      setCityOptions(CITIES_BY_STATE[selectedState]);
-      setValue('city', '');
-    } else {
-      setCityOptions([]);
-    }
+    setValue('city', '');
   }, [selectedState, setValue]);
 
   const onSubmit = async (values: SignupFormValues) => {
@@ -114,19 +112,23 @@ export function SignupPage() {
                 <div className="grid gap-4 sm:grid-cols-3">
                   <Select
                     {...authField}
+                    searchable
+                    searchPlaceholder="Search state"
                     label="State"
                     placeholder="Select State"
-                    options={[...INDIAN_STATES]}
+                    options={states}
                     error={errors.state?.message}
                     {...register('state')}
                   />
                   <Select
                     {...authField}
+                    searchable
+                    searchPlaceholder="Search city"
                     label="City"
-                    placeholder="Select City"
-                    options={cityOptions}
+                    placeholder={citiesLoading ? 'Loading cities...' : 'Select City'}
+                    options={cities}
                     error={errors.city?.message}
-                    disabled={!selectedState}
+                    disabled={!selectedState || citiesLoading}
                     {...register('city')}
                   />
                   <Input

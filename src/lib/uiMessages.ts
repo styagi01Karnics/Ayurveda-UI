@@ -1,4 +1,5 @@
 import { ApiError } from '@/lib/api/client';
+import { humanizeApiMessage } from '@/lib/api/apiErrors';
 
 export const UI_MESSAGES = {
   loading: 'Loading…',
@@ -86,14 +87,14 @@ export function resolveErrorMessage(error: unknown, fallback: string = UI_MESSAG
     if (error.status === 401) return UI_MESSAGES.error.unauthorized;
     if (error.status === 403) return UI_MESSAGES.error.forbidden;
     if (error.status === 404) return UI_MESSAGES.error.notFound;
-    if (error.message?.trim()) return error.message;
+    return humanizeApiMessage(error.message, error.fieldErrors, fallback);
   }
 
   if (error instanceof Error && error.message?.trim()) {
     if (/failed to fetch|network/i.test(error.message)) {
       return UI_MESSAGES.error.network;
     }
-    return error.message;
+    return humanizeApiMessage(error.message, {}, fallback);
   }
 
   return fallback;

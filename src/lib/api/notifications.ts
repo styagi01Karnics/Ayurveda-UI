@@ -13,7 +13,12 @@ export type NotificationTypeApi =
   | 'SYSTEM'
   | 'GENERAL';
 
-export type NotificationPriorityApi = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+export type NotificationPriorityApi =
+  | 'LOW'
+  | 'MEDIUM'
+  | 'NORMAL'
+  | 'HIGH'
+  | 'URGENT';
 
 export interface NotificationDto {
   id: string;

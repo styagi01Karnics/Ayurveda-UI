@@ -28,6 +28,8 @@ import {
 
 import { mapDoctorToClinicRecord } from '@/lib/api/mappers';
 import { ApiError } from '@/lib/api/client';
+import { applyApiFieldErrors } from '@/lib/applyApiFieldErrors';
+import { resolveErrorMessage } from '@/lib/uiMessages';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { useClientPagination } from '@/hooks/useClientPagination';
 import { formatDoctorAvailability } from '@/lib/doctorAvailability';
@@ -92,6 +94,7 @@ export function DocterManagementTab() {
     control,
     handleSubmit,
     reset,
+    setError,
     watch,
     setValue,
     formState: { errors, isSubmitting },
@@ -196,9 +199,11 @@ export function DocterManagementTab() {
       reset(EMPTY_DOCTOR_FORM);
 
     } catch (err) {
+      applyApiFieldErrors(setError, err);
       showToast({
         title: editingDoctor ? 'Failed to update doctor' : 'Failed to add doctor',
-        message: err instanceof ApiError ? err.message : 'An error occurred.',
+        message: resolveErrorMessage(err, 'Could not save the doctor.'),
+        variant: 'error',
       });
     }
   };

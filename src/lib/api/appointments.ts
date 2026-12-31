@@ -180,9 +180,9 @@ export function getAppointmentById(bookingId: string) {
 
 export function getAppointmentsByStatus(bookingStatus = 'ALL', doctorId?: string) {
   const path = url(ep.bookings.getByStatus(bookingStatus));
-  return apiRequestList<AppointmentDto>(
-    doctorId ? `${path}?doctorId=${encodeURIComponent(doctorId)}` : path,
-  );
+  const params = new URLSearchParams({ page: '0', size: '100' });
+  if (doctorId) params.set('doctorId', doctorId);
+  return apiRequestList<AppointmentDto>(`${path}?${params.toString()}`);
 }
 
 export interface AppointmentPageQuery {

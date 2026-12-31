@@ -113,9 +113,14 @@ export interface PatientTreatmentFollowUp {
   followUpDoctor: string;
   reminder: string;
   appointmentHistory: {
+    id?: string;
+    patientId?: string;
+    assignedDoctorId?: string;
+    doctor?: string;
     visitType: VisitType;
     date: string;
     status: PatientStatus;
+    slotTime?: string;
   }[];
 }
 
@@ -480,6 +485,8 @@ export interface AuthUser {
   apiRole?: string;
   /** Login user code; matches Doctor.userCode for DOCTOR logins */
   userCode?: string;
+  /** Doctor master UUID from login, used to scope a doctor's patients. */
+  doctorId?: string;
   /** UiPageSeeder codes controlling sidebar + routes. Empty = full access. */
   pageCodes?: string[];
   status?: string;

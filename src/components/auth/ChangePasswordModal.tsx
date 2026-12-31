@@ -6,7 +6,8 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { changePassword } from '@/lib/api/auth';
-import { ApiError } from '@/lib/api/client';
+import { applyApiFieldErrors } from '@/lib/applyApiFieldErrors';
+import { resolveErrorMessage } from '@/lib/uiMessages';
 import { getStoredToken, isMockAuthToken } from '@/lib/auth';
 import {
   changePasswordSchema,
@@ -64,6 +65,7 @@ export function ChangePasswordModal({
     register,
     handleSubmit,
     reset,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<ChangePasswordFormValues>({
     resolver: zodResolver(changePasswordSchema),
@@ -93,12 +95,9 @@ export function ChangePasswordModal({
       reset();
       onSuccess();
     } catch (err) {
+      applyApiFieldErrors(setError, err);
       setSubmitError(
-        err instanceof ApiError
-          ? err.message
-          : err instanceof Error
-            ? err.message
-            : 'Could not change password. Please try again.',
+        resolveErrorMessage(err, 'Could not change password. Please try again.'),
       );
     }
   };

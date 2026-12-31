@@ -17,12 +17,28 @@ const optionalEmailSchema = z
     'Enter a valid email',
   );
 
+/** Indian mobile numbers are 10 digits and start with 6, 7, 8, or 9. */
+export const INDIAN_MOBILE_REGEX = /^[6-9]\d{9}$/;
+export const INDIAN_MOBILE_MESSAGE =
+  'Enter a valid Indian 10-digit mobile number';
+
+export function normalizeIndianMobileInput(value: string): string {
+  const digits = value.replace(/\D/g, '');
+  if (digits.length > 10 && digits.startsWith('91')) {
+    return digits.slice(-10);
+  }
+  if (digits.length === 11 && digits.startsWith('0')) {
+    return digits.slice(1);
+  }
+  return digits.slice(0, 10);
+}
+
 const optionalPhoneSchema = z
   .string()
   .optional()
   .refine(
-    (value) => !value?.trim() || /^[6-9]\d{9}$/.test(value.trim()),
-    'Enter a valid 10-digit phone number',
+    (value) => !value?.trim() || INDIAN_MOBILE_REGEX.test(value.trim()),
+    INDIAN_MOBILE_MESSAGE,
   );
 
   
@@ -60,7 +76,12 @@ export const withFutureAppointmentCheck = <
 
 // 1. Keep this as a plain z.object() (NO trailing .refine) so .merge() at line 208 works
 export const patientStep1BookingSchema = z.object({
-  fullName: z.string().min(1, 'Full name is required'),
+  fullName: z
+    .string()
+    .trim()
+    .min(1, 'Full name is required')
+    .min(3, 'Full name must be at least 3 characters')
+    .regex(/^[A-Za-z ]+$/, 'Full name can only contain letters'),
   gender: z.string().min(1, 'Gender is required'),
   dateOfBirth: z
     .string()
@@ -78,8 +99,9 @@ export const patientStep1BookingSchema = z.object({
     ),
   mobileNumber: z
     .string()
+    .trim()
     .min(1, 'Mobile number is required')
-    .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number'),
+    .regex(INDIAN_MOBILE_REGEX, INDIAN_MOBILE_MESSAGE),
   consultationTypeIds: z
     .array(z.string())
     .min(1, 'Select at least one consultation type'),
@@ -97,7 +119,7 @@ export const patientStep1BookingSchema = z.object({
   email: optionalEmailSchema,
   state: z.string().optional(),
   city: z.string().optional(),
-  permanentAddress: z.string().optional(),
+  permanentAddress: z.string().trim().min(1, 'Permanent address is required'),
   emergencyName: z.string().optional(),
   emergencyRelation: z.string().optional(),
   emergencyPhone: optionalPhoneSchema,
@@ -128,8 +150,9 @@ export const patientStep1FullSchema = z.object({
   assignedDoctor: z.string().min(1, 'Assigned doctor is required'),
   mobileNumber: z
     .string()
+    .trim()
     .min(1, 'Mobile number is required')
-    .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number'),
+    .regex(INDIAN_MOBILE_REGEX, INDIAN_MOBILE_MESSAGE),
   email: z.string().min(1, 'Email is required').email('Enter a valid email'),
   state: z.string().min(1, 'State is required'),
   city: z.string().min(1, 'City is required'),
@@ -139,7 +162,7 @@ export const patientStep1FullSchema = z.object({
   emergencyPhone: z
     .string()
     .min(1, 'Emergency phone is required')
-    .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit phone number'),
+    .regex(INDIAN_MOBILE_REGEX, INDIAN_MOBILE_MESSAGE),
   patientId: z.string().optional(),
   idProofType: z.string().min(1, 'ID proof type is required'),
   idNumber: z.string().min(1, 'ID number is required'),

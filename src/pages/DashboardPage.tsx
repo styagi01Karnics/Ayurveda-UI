@@ -28,7 +28,7 @@ import {
   mapPatientAppointmentListItemToPatientRecord,
   mapScheduleAppointment,
 } from '@/lib/api/mappers';
-import { getStoredUser } from '@/lib/auth';
+import { getStoredUser, isDoctorLogin as isDoctorUser } from '@/lib/auth';
 import type { DashboardStats } from '@/types';
 
 const EMPTY_STATS: DashboardStats = {
@@ -80,11 +80,15 @@ export function DashboardPage() {
   const { data, loading, error, reload } = useAsyncData(
     async () => {
       const currentUser = getStoredUser();
-      const isDoctorLogin = (currentUser?.apiRole ?? '').toUpperCase() === 'DOCTOR';
-      const scopeDoctorId = isDoctorLogin
-        ? await resolveLoginDoctorId(currentUser?.userCode, currentUser?.email)
+      const doctorLogin = isDoctorUser(currentUser);
+      const scopeDoctorId = doctorLogin
+        ? await resolveLoginDoctorId(
+            currentUser?.userCode,
+            currentUser?.email,
+            currentUser?.doctorId,
+          )
         : undefined;
-      const doctorBlocked = isDoctorLogin && !scopeDoctorId;
+      const doctorBlocked = doctorLogin && !scopeDoctorId;
 
       const [
         medStock,

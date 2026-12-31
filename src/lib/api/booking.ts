@@ -3,7 +3,6 @@ import {
   createAppointmentTherapy,
   createMedicalAssessment,
 } from '@/lib/api/appointments';
-import { ApiError } from '@/lib/api/client';
 import {
   uploadDocument,
   type DocumentTypeApi,
@@ -16,6 +15,7 @@ import type {
   CreateMedicalAssessmentPayload,
   MedicalAssessmentDto,
 } from '@/lib/api/types';
+import { notifyDoctorOfNewAppointment } from '@/lib/api/appointmentNotifications';
 import {
   hasMedicalAssessmentDocuments,
   parseSessionNumber,
@@ -42,21 +42,8 @@ export interface BookAppointmentResult extends BookingSession {
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-async function runBookingStep<T>(
-  stepLabel: string,
-  action: () => Promise<T>,
-): Promise<T> {
-  try {
-    return await action();
-  } catch (error) {
-    const detail =
-      error instanceof ApiError
-        ? error.message
-        : error instanceof Error
-          ? error.message
-          : 'Unknown error';
-    throw new Error(`${stepLabel}: ${detail}`);
-  }
+async function runBookingStep<T>(action: () => Promise<T>): Promise<T> {
+  return action();
 }
 
 export { toPatientPayload } from '@/lib/api/bookingPatientPayload';
@@ -131,17 +118,24 @@ function assertDoshaId(doshaId: string | undefined): void {
 export async function submitBookingStep1(
   data: CreatePatientValues,
 ): Promise<BookingSession> {
-  const appointment = await runBookingStep(
-    'POST /api/v1/appointments failed',
-    () => createAppointment(buildAppointmentPayload(data)),
+  const appointment = await runBookingStep(() =>
+    createAppointment(buildAppointmentPayload(data)),
   );
 
   const patientId = extractPatientId(appointment);
   if (!patientId) {
     throw new Error(
-      'POST /api/v1/appointments succeeded but patient id was missing from the response.',
+      'The appointment was created, but the patient record could not be loaded.',
     );
   }
+
+  await notifyDoctorOfNewAppointment({
+    doctorId: appointment.assignedDoctorId || data.assignedDoctor,
+    patientName: appointment.patient?.fullName || data.fullName,
+    appointmentDate: appointment.registrationDate || data.registrationDate,
+    slotTime: appointment.slotTime || data.appointmentTime || data.scheduleTime,
+    bookingId: appointment.bookingId || appointment.id,
+  });
 
   return { patientId, appointment, therapy: null };
 }
@@ -161,9 +155,8 @@ export async function submitBookingStep2(
     );
   }
 
-  const therapy = await runBookingStep(
-    'POST /api/v1/appointment-therapies failed',
-    () => createAppointmentTherapy(buildTherapyPayload(data, session.patientId)),
+  const therapy = await runBookingStep(() =>
+    createAppointmentTherapy(buildTherapyPayload(data, session.patientId)),
   );
 
   return therapy;
@@ -179,9 +172,8 @@ export async function submitBookingStep3(
   const assessmentPayload: CreateMedicalAssessmentPayload =
     toMedicalAssessmentPayload(data, session.patientId);
 
-  const assessment = await runBookingStep(
-    'POST /api/v1/medical-assessment failed',
-    () => createMedicalAssessment(assessmentPayload),
+  const assessment = await runBookingStep(() =>
+    createMedicalAssessment(assessmentPayload),
   );
 
   const documents = data.uploadedDocuments;
@@ -201,7 +193,7 @@ async function uploadBookingDocuments(
     session.appointment.id;
   if (!bookingId) {
     throw new Error(
-      'Cannot upload documents: booking id missing from appointment response.',
+      'Documents could not be uploaded because the booking reference is missing.',
     );
   }
 
@@ -221,15 +213,13 @@ async function uploadBookingDocuments(
   ];
 
   for (const item of uploads) {
-    await runBookingStep(
-      `POST /api/v1/documents/upload (${item.type}) failed`,
-      () =>
-        uploadDocument(
-          session.patientId,
-          item.type,
-          item.file,
-          bookingId,
-        ),
+    await runBookingStep(() =>
+      uploadDocument(
+        session.patientId,
+        item.type,
+        item.file,
+        bookingId,
+      ),
     );
   }
 }

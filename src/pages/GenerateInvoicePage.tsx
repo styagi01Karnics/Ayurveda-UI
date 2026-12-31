@@ -60,9 +60,12 @@ import {
   type InvoiceSummaryValues,
   type InvoiceTherapyItemValues,
 } from '@/lib/validation/billing.schema';
+import { getClinicContactDetails } from '@/lib/auth';
+import { CLINIC_BRANDING, formatBillDate } from '@/lib/clinicBranding';
 import { resolvePatientDisplayCode } from '@/lib/displayCodes';
 import { formatCurrency } from '@/lib/utils';
 import type {
+  BillInvoiceView,
   BillSummaryState,
   InvoiceLineItem,
   PaymentChannelId,
@@ -270,6 +273,58 @@ function resolvePaymentMethodLabel(
   if (channel === 'cash') return 'Cash';
   if (channel === 'direct_upi') return 'Direct UPI';
   return PAYMENT_MODES.find((m) => m.id === mode)?.title ?? 'Online';
+}
+
+function invoiceItemDetail(type: InvoiceLineItem['type']): string {
+  if (type === 'medicine') return 'Medicine';
+  if (type === 'therapy') return 'Therapy';
+  return 'Service';
+}
+
+function buildDraftBillInvoiceView(input: {
+  patient: InvoiceServiceStepValues;
+  patientDisplayId?: string;
+  items: InvoiceLineItem[];
+  totals: { subtotal: number; cgst: number; sgst: number; total: number };
+  discount: number;
+  paymentMode: string;
+  invoiceNo?: string | null;
+}): BillInvoiceView {
+  const clinic = getClinicContactDetails();
+  return {
+    patientName: input.patient.fullName,
+    patientId: input.patientDisplayId || input.patient.patientId || '—',
+    contactNumber: input.patient.contactNumber || '—',
+    invoice: {
+      clinicName: clinic.name,
+      gstNo: clinic.gstNo,
+      doctorName: CLINIC_BRANDING.doctorName,
+      doctorCredentials: CLINIC_BRANDING.doctorCredentials,
+      workingHours: CLINIC_BRANDING.workingHours,
+      doctorPhone: CLINIC_BRANDING.doctorPhone,
+      invoiceNo: input.invoiceNo?.trim() || 'Preview',
+      invoiceDate: formatBillDate(input.patient.invoiceDate),
+      paymentMode: input.paymentMode,
+      amountDue: input.totals.total,
+      items: input.items.map((item) => ({
+        detail: invoiceItemDetail(item.type),
+        description:
+          item.quantity > 1 ? `${item.name} × ${item.quantity}` : item.name,
+        amount: item.amount * item.quantity,
+      })),
+      subtotal: input.totals.subtotal,
+      cgst: input.totals.cgst,
+      sgst: input.totals.sgst,
+      discount: input.discount,
+      total: input.totals.total,
+      notes: CLINIC_BRANDING.notesDefault,
+      conditions: clinic.specialties,
+      address: clinic.address,
+      email: clinic.email,
+      website: clinic.website,
+      clinicPhone: clinic.phone,
+    },
+  };
 }
 
 function parseSessionMinutes(value: string): number {
@@ -567,6 +622,28 @@ export function GenerateInvoicePage() {
   );
 
   const patientInfo = serviceData ?? (watchedService as InvoiceServiceStepValues);
+  const previewBill = useMemo(
+    () =>
+      buildDraftBillInvoiceView({
+        patient: patientInfo,
+        patientDisplayId: patientContext?.displayId || patientInfo.patientId,
+        items: selectedLineItems,
+        totals: invoiceTotals,
+        discount: Number(summaryValues.discount || 0),
+        paymentMode: resolvePaymentMethodLabel(selectedChannel, selectedPayment),
+        invoiceNo: createdInvoiceNumber,
+      }),
+    [
+      patientInfo,
+      patientContext?.displayId,
+      selectedLineItems,
+      invoiceTotals,
+      summaryValues.discount,
+      selectedChannel,
+      selectedPayment,
+      createdInvoiceNumber,
+    ],
+  );
 
   const applyBillingDraftToForm = async (
     billing: BillingDto,
@@ -1460,6 +1537,7 @@ const openPayment = async () => {
           open={invoicePreviewOpen}
           onClose={() => setInvoicePreviewOpen(false)}
           invoiceId={createdInvoiceId}
+          previewBill={previewBill}
         />
       </div>
     );

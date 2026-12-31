@@ -1,15 +1,22 @@
 import type { ApiResponse } from './types';
 import { getStoredToken, handleUnauthorizedSession } from '@/lib/auth';
+import {
+  extractApiFieldErrors,
+  humanizeApiMessage,
+} from '@/lib/api/apiErrors';
 
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
+  readonly fieldErrors: Record<string, string>;
 
   constructor(message: string, status: number, body?: unknown) {
-    super(message);
+    const fieldErrors = extractApiFieldErrors(body);
+    super(humanizeApiMessage(message, fieldErrors));
     this.name = 'ApiError';
     this.status = status;
     this.body = body;
+    this.fieldErrors = fieldErrors;
   }
 }
 

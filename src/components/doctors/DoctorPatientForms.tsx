@@ -1,6 +1,7 @@
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
+import type { UseFormRegisterReturn } from 'react-hook-form';
 import { X } from 'lucide-react';
 import { useToast } from '@/app/ToastContext';
 import { DocumentUploadDropzone } from '@/components/ui/DocumentUploadDropzone';
@@ -25,6 +26,7 @@ import {
   ID_PROOF_TYPES,
   OCCUPATION_OPTIONS,
   RELATION_OPTIONS,
+  normalizeIndianMobileInput,
 } from '@/lib/validation/patient.schema';
 import { getMedicalHistoryOptions } from '@/data/mock/medicalHistoryDefaults';
 import {
@@ -42,7 +44,7 @@ import {
   type DoctorTreatmentTabValues,
 } from '@/lib/validation/doctorPatient.schema';
 import { VISIT_TYPE_OPTIONS } from '@/lib/validation/billing.schema';
-import { INDIAN_STATES, CITIES_BY_STATE } from '@/lib/validation/signup.schema';
+import { useIndianLocations } from '@/hooks/useIndianLocations';
 import type { PatientDetail } from '@/types';
 import {
   BillingMembershipTab,
@@ -50,6 +52,28 @@ import {
   PersonalInfoTab,
   TreatmentFollowUpTab,
 } from '@/components/patients/PatientDetailTabs';
+
+function bindDoctorMobileRegister(
+  registered: UseFormRegisterReturn,
+  validateField: () => void,
+) {
+  return {
+    ...registered,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      event.target.value = normalizeIndianMobileInput(event.target.value);
+      const result = registered.onChange(event);
+      if (event.target.value.length === 0 || event.target.value.length === 10) {
+        validateField();
+      }
+      return result;
+    },
+    onBlur: (event: ChangeEvent<HTMLInputElement>) => {
+      const result = registered.onBlur(event);
+      validateField();
+      return result;
+    },
+  };
+}
 
 function FormSection({
   title,
@@ -106,9 +130,16 @@ export function DoctorPersonalForm({
 }) {
   const form = useForm<DoctorPersonalTabValues>({
     resolver: zodResolver(doctorPersonalTabSchema),
+    mode: 'onTouched',
+    reValidateMode: 'onChange',
     defaultValues,
   });
   const selectedState = form.watch('state');
+  const selectedCity = form.watch('city');
+  const { states, cities, citiesLoading } = useIndianLocations(
+    selectedState,
+    selectedCity,
+  );
 
   useEffect(() => {
     form.reset(defaultValues);
@@ -152,10 +183,42 @@ export function DoctorPersonalForm({
 
       <FormSection title="Contact Information">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Input label="Mobile Number" error={form.formState.errors.mobileNumber?.message} {...form.register('mobileNumber')} />
+          <Input
+            label="Mobile Number"
+            placeholder="10-digit mobile number"
+            inputMode="numeric"
+            autoComplete="tel"
+            maxLength={10}
+            error={form.formState.errors.mobileNumber?.message}
+            {...bindDoctorMobileRegister(form.register('mobileNumber'), () => {
+              void form.trigger('mobileNumber');
+            })}
+          />
           <Input label="Email Address" type="email" error={form.formState.errors.email?.message} {...form.register('email')} />
-          <Select label="State" options={[...INDIAN_STATES]} error={form.formState.errors.state?.message} {...form.register('state', { onChange: () => form.setValue('city', '') })} />
-          <Select label="City" options={selectedState ? (CITIES_BY_STATE[selectedState] ?? []) : []} error={form.formState.errors.city?.message} {...form.register('city')} />
+          <Select
+            searchable
+            searchPlaceholder="Search state"
+            label="State"
+            options={states}
+            error={form.formState.errors.state?.message}
+            value={selectedState ?? ''}
+            onChange={(event) => {
+              form.setValue('state', event.target.value, { shouldValidate: true });
+              form.setValue('city', '');
+            }}
+          />
+          <Select
+            searchable
+            searchPlaceholder="Search city"
+            label="City"
+            options={cities}
+            error={form.formState.errors.city?.message}
+            value={selectedCity ?? ''}
+            onChange={(event) =>
+              form.setValue('city', event.target.value, { shouldValidate: true })
+            }
+            disabled={!selectedState || citiesLoading}
+          />
           <Textarea label="Permanent Address" className="sm:col-span-2 lg:col-span-3" rows={3} error={form.formState.errors.permanentAddress?.message} {...form.register('permanentAddress')} />
         </div>
       </FormSection>
@@ -164,7 +227,17 @@ export function DoctorPersonalForm({
         <div className="grid gap-4 sm:grid-cols-3">
           <Input label="Name" error={form.formState.errors.emergencyName?.message} {...form.register('emergencyName')} />
           <Select label="Relation" options={[...RELATION_OPTIONS]} error={form.formState.errors.emergencyRelation?.message} {...form.register('emergencyRelation')} />
-          <Input label="Phone Number" error={form.formState.errors.emergencyPhone?.message} {...form.register('emergencyPhone')} />
+          <Input
+            label="Phone Number"
+            placeholder="10-digit mobile number"
+            inputMode="numeric"
+            autoComplete="tel"
+            maxLength={10}
+            error={form.formState.errors.emergencyPhone?.message}
+            {...bindDoctorMobileRegister(form.register('emergencyPhone'), () => {
+              void form.trigger('emergencyPhone');
+            })}
+          />
         </div>
       </FormSection>
 

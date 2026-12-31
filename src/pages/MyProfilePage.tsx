@@ -10,6 +10,7 @@ import { Select } from '@/components/ui/Select';
 import { AsyncStatus } from '@/components/ui/AsyncStatus';
 import { useToast } from '@/app/ToastContext';
 import { useAsyncData } from '@/hooks/useAsyncData';
+import { useIndianLocations } from '@/hooks/useIndianLocations';
 import {
   getMe,
   getTenant,
@@ -18,7 +19,8 @@ import {
   type TenantResponse,
   type UserResponse,
 } from '@/lib/api/auth';
-import { ApiError } from '@/lib/api/client';
+import { applyApiFieldErrors } from '@/lib/applyApiFieldErrors';
+import { resolveErrorMessage } from '@/lib/uiMessages';
 import {
   getClinicLogoUrl,
   getStoredUser,
@@ -28,11 +30,7 @@ import {
   setStoredTenant,
   syncSessionPhotos,
 } from '@/lib/auth';
-import {
-  CITIES_BY_STATE,
-  CLINIC_TYPES,
-  INDIAN_STATES,
-} from '@/lib/validation/signup.schema';
+import { CLINIC_TYPES } from '@/lib/validation/signup.schema';
 import { fileToDataUrl } from '@/lib/validation/onboardHospital.schema';
 import {
   emptyProfileValues,
@@ -68,12 +66,6 @@ function normalizeClinicType(raw: string | null | undefined): string {
   return match ?? value;
 }
 
-function citiesForState(state: string, city: string): string[] {
-  const base = state && CITIES_BY_STATE[state] ? [...CITIES_BY_STATE[state]] : [];
-  if (city && !base.includes(city)) base.unshift(city);
-  return base;
-}
-
 function mapProfileFromApi(
   user: UserResponse | null,
   tenant: TenantResponse | null,
@@ -98,7 +90,6 @@ function mapProfileFromApi(
 
 export function MyProfilePage() {
   const { showToast } = useToast();
-  const [cityOptions, setCityOptions] = useState<string[]>([]);
   const storedUser = getStoredUser();
   const canEditClinic = isHospitalAdmin(storedUser);
 
@@ -116,6 +107,7 @@ export function MyProfilePage() {
   const {
     register,
     handleSubmit,
+    setError,
     watch,
     reset,
     formState: { errors, isSubmitting },
@@ -127,6 +119,8 @@ export function MyProfilePage() {
   const selectedState = watch('state');
   const clinicTypeValue = watch('clinicType');
   const cityValue = watch('city');
+  const { states: stateOptions, cities: cityOptions, citiesLoading } =
+    useIndianLocations(selectedState, cityValue);
 
   const clinicTypeOptions = useMemo(() => {
     const options = [...CLINIC_TYPES] as string[];
@@ -136,22 +130,9 @@ export function MyProfilePage() {
     return options;
   }, [clinicTypeValue]);
 
-  const stateOptions = useMemo(() => {
-    const options = [...INDIAN_STATES] as string[];
-    if (selectedState && !options.includes(selectedState)) {
-      options.unshift(selectedState);
-    }
-    return options;
-  }, [selectedState]);
-
-  useEffect(() => {
-    setCityOptions(citiesForState(selectedState, cityValue));
-  }, [selectedState, cityValue]);
-
   useEffect(() => {
     if (!data.user && !data.tenant) return;
     const mapped = mapProfileFromApi(data.user, data.tenant);
-    setCityOptions(citiesForState(mapped.state, mapped.city));
     reset(mapped);
     if (data.tenant) {
       setStoredTenant(mergeTenantResponse(data.tenant));
@@ -214,12 +195,11 @@ export function MyProfilePage() {
         time: 'Just now',
       });
     } catch (err) {
+      applyApiFieldErrors(setError, err);
       showToast({
         title: 'Update failed',
-        message:
-          err instanceof ApiError
-            ? err.message
-            : 'Could not update profile. Please try again.',
+        message: resolveErrorMessage(err, 'Could not update profile. Please try again.'),
+        variant: 'error',
       });
     }
   };
@@ -269,6 +249,8 @@ export function MyProfilePage() {
                   {...register('clinicType')}
                 />
                 <Select
+                  searchable
+                  searchPlaceholder="Search state"
                   label="State"
                   placeholder="Select State"
                   options={stateOptions}
@@ -277,11 +259,13 @@ export function MyProfilePage() {
                   {...register('state')}
                 />
                 <Select
+                  searchable
+                  searchPlaceholder="Search city"
                   label="City"
                   placeholder="Select City"
                   options={cityOptions}
                   error={errors.city?.message}
-                  disabled={!canEditClinic || !selectedState}
+                  disabled={!canEditClinic || !selectedState || citiesLoading}
                   {...register('city')}
                 />
                 <Input

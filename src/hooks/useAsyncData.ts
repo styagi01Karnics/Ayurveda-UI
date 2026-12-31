@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import { ApiError } from '@/lib/api/client';
+import { resolveErrorMessage } from '@/lib/uiMessages';
 
 interface ReloadOptions {
   /** Keep the current rows on screen while the next fetch runs. */
@@ -76,13 +76,9 @@ export function useAsyncData<T>(
         }
       } catch (err) {
         if (!cancelled && !silent) {
-          const message =
-            err instanceof ApiError
-              ? err.message
-              : err instanceof Error
-                ? err.message
-                : 'Something went wrong while loading data.';
-          setError(message);
+          setError(
+            resolveErrorMessage(err, 'Something went wrong while loading data.'),
+          );
         }
       } finally {
         if (!cancelled) setLoading(false);

@@ -1,11 +1,21 @@
+import { useState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { UnderlineTabs } from '@/components/ui/UnderlineTabs';
+import { CalendarEventModal } from '@/components/appointments/CalendarEventModal';
 import { PatientReportsList } from '@/components/patients/PatientReportsList';
 import { assets } from '@/lib/assets';
-import type { PatientDetail } from '@/types';
-import { formatToDDMMYYYY } from '@/lib/utils';      
+import { loadCalendarEventDetail } from '@/lib/api/loadCalendarEventDetail';
+import { mapAppointmentRecordToCalendarDetail } from '@/lib/api/mappers';
+import type {
+  AppointmentRecord,
+  CalendarEventDetail,
+  PatientDetail,
+  PatientTreatmentFollowUp,
+} from '@/types';
+import { formatConsultationTypeLabel } from '@/lib/api/mappers';
+import { formatToDDMMYYYY } from '@/lib/utils';
 import type { PatientDetailTab } from '@/types/patientDetail';
 
 interface PatientDetailHeaderProps {
@@ -24,7 +34,7 @@ const detailTabs: { id: PatientDetailTab; label: string }[] = [
 const DETAIL_LABEL =
   'align-middle font-sans text-[14px] font-medium leading-5 tracking-normal text-[#737373]';
 const DETAIL_VALUE =
-  'align-middle font-sans text-sm font-medium leading-3 tracking-normal text-[#404040]';
+  'align-middle font-sans text-sm font-medium leading-5 tracking-normal text-[#404040]';
 
 export function PatientDetailHeader({
   patient,
@@ -111,7 +121,7 @@ export function PersonalInfoTab({ patient }: { patient: PatientDetail }) {
             { label: 'Gender', value: info.gender },
             { label: 'Age', value: info.age },
             { label: 'DOB', value: formatToDDMMYYYY(info.dob) },
-            { label: 'Service Type', value: info.serviceType },
+            { label: 'Service Type', value: displayBillingText(info.serviceType) },
             { label: 'Registration Date', value: formatToDDMMYYYY(info.registrationDate) },
             { label: 'Assigned Doctor', value: info.assignedDoctor },
             { label: 'Therapy Duration', value: info.therapyDuration },
@@ -124,8 +134,8 @@ export function PersonalInfoTab({ patient }: { patient: PatientDetail }) {
           items={[
             { label: 'Mobile No.', value: patient.phone },
             { label: 'Email', value: info.email },
-            { label: 'City / State', value: `${info.city} / ${info.state}` },
-            { label: 'Address', value: info.address },
+            { label: 'City / State', value: formatCityState(info.city, info.state) },
+            { label: 'Address', value: info.address?.trim() || '—' },
           ]}
         />
       </SectionBlock>
@@ -253,13 +263,118 @@ function hasPlanValue(value?: string | number) {
   return text !== '' && text !== '—' && text !== '-';
 }
 
+function displayBillingText(value: unknown): string {
+  return formatConsultationTypeLabel(value) || '—';
+}
+
+function displayBillingAmount(value: unknown): string {
+  const amount = typeof value === 'number' ? value : Number(value);
+  return `₹${Number.isFinite(amount) ? amount : 0}`;
+}
+
+function formatCityState(city?: string, state?: string) {
+  const cityText = city?.trim() ?? '';
+  const stateText = state?.trim() ?? '';
+  if (cityText && stateText) return `${cityText} / ${stateText}`;
+  return cityText || stateText || '—';
+}
+
+function asText(value: unknown, fallback = ''): string {
+  if (value == null) return fallback;
+  if (typeof value === 'string' || typeof value === 'number') {
+    const text = String(value).trim();
+    return text || fallback;
+  }
+  if (typeof value === 'object' && 'name' in value) {
+    const name = (value as { name?: unknown }).name;
+    if (typeof name === 'string' && name.trim()) return name.trim();
+  }
+  return fallback;
+}
+
+function toAppointmentRecord(
+  patient: PatientDetail,
+  row: PatientTreatmentFollowUp['appointmentHistory'][number],
+  index: number,
+): AppointmentRecord {
+  const date = asText(row.date);
+  const usableDate = date && date !== '—' ? date : '';
+  return {
+    id: asText(row.id, `history-${index}`),
+    uhid: asText(patient.secondaryId) || asText(patient.id, '—'),
+    patient: asText(patient.name, '—'),
+    doctor: asText(row.doctor) || asText(patient.doctor, '—'),
+    visitType: asText(row.visitType, 'Consultation'),
+    appointmentDate: usableDate ? formatToDDMMYYYY(usableDate) : '—',
+    dateCreated: usableDate,
+    status: row.status === 'Completed' ? 'Completed' : 'Scheduled',
+    patientId: asText(row.patientId) || asText(patient.detailId) || asText(patient.id),
+    assignedDoctorId: asText(row.assignedDoctorId) || asText(patient.assignedDoctorId) || undefined,
+    registrationDate: usableDate,
+    slotTime: asText(row.slotTime) || undefined,
+  };
+}
+
+function fallbackAppointmentEvent(
+  patient: PatientDetail,
+  row: PatientTreatmentFollowUp['appointmentHistory'][number],
+  index: number,
+): CalendarEventDetail {
+  return mapAppointmentRecordToCalendarDetail(
+    toAppointmentRecord(patient, row, index),
+  );
+}
+
 export function TreatmentFollowUpTab({ patient }: { patient: PatientDetail }) {
   const t = patient.treatmentFollowUp;
+  const [eventModalOpen, setEventModalOpen] = useState(false);
+  const [eventDetailLoading, setEventDetailLoading] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState<CalendarEventDetail | null>(
+    null,
+  );
   const hasActivePlan =
     hasPlanValue(t.treatmentName) ||
     hasPlanValue(t.startDate) ||
     hasPlanValue(t.endDate) ||
     hasPlanValue(t.assignedTherapist);
+
+  const openAppointment = async (
+    row: PatientTreatmentFollowUp['appointmentHistory'][number],
+    index: number,
+  ) => {
+    let fallback: CalendarEventDetail;
+    try {
+      fallback = fallbackAppointmentEvent(patient, row, index);
+    } catch {
+      fallback = {
+        id: `history-${index}`,
+        title: asText(row.visitType, 'Consultation'),
+        appointmentDate: asText(row.date, '—'),
+        doctorName: asText(row.doctor) || asText(patient.doctor, '—'),
+        doctorRole: 'Ayurvedic Physician',
+        patientName: asText(patient.name, '—'),
+        patientAge: '—',
+        patientGender: '—',
+        visitType: asText(row.visitType, 'Consultation'),
+        dosha: '—',
+        condition: '—',
+        lastVisit: '—',
+        nextVisit: '—',
+      };
+    }
+    setSelectedEvent(fallback);
+    setEventModalOpen(true);
+    setEventDetailLoading(true);
+    try {
+      const record = toAppointmentRecord(patient, row, index);
+      const detail = await loadCalendarEventDetail(record);
+      setSelectedEvent(detail);
+    } catch {
+      setSelectedEvent(fallback);
+    } finally {
+      setEventDetailLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -319,7 +434,7 @@ export function TreatmentFollowUpTab({ patient }: { patient: PatientDetail }) {
             </thead>
             <tbody>
               {t.appointmentHistory.map((row, i) => (
-                <tr key={i} className="border-b border-gray-50">
+                <tr key={row.id ?? i} className="border-b border-gray-50">
                   <td className={`py-3 ${DETAIL_VALUE}`}>{row.visitType}</td>
                   <td className={`py-3 ${DETAIL_VALUE}`}>{formatToDDMMYYYY(row.date)}</td>
                   <td className="py-3">
@@ -332,7 +447,11 @@ export function TreatmentFollowUpTab({ patient }: { patient: PatientDetail }) {
                     )}
                   </td>
                   <td className="py-3">
-                    <button type="button" className="text-sm font-medium text-gold underline">
+                    <button
+                      type="button"
+                      className="text-sm font-medium text-gold underline"
+                      onClick={() => void openAppointment(row, i)}
+                    >
                       View
                     </button>
                   </td>
@@ -342,6 +461,16 @@ export function TreatmentFollowUpTab({ patient }: { patient: PatientDetail }) {
           </table>
         </div>
       </SectionBlock>
+
+      <CalendarEventModal
+        open={eventModalOpen}
+        event={selectedEvent}
+        loading={eventDetailLoading}
+        onClose={() => {
+          setEventModalOpen(false);
+          setSelectedEvent(null);
+        }}
+      />
     </div>
   );
 }
@@ -390,11 +519,11 @@ export function BillingMembershipTab({
                       b.billingServices!.length > 1
                         ? `Service Type ${index + 1}`
                         : 'Service Type',
-                    value: service.serviceType || '—',
+                    value: displayBillingText(service.serviceType),
                   },
                   {
                     label: 'Service Fees',
-                    value: `₹${service.serviceFees}`,
+                    value: displayBillingAmount(service.serviceFees),
                   },
                   ...(service.packageName || service.packageMasterId
                     ? [
@@ -410,8 +539,8 @@ export function BillingMembershipTab({
                     : []),
                 ])
               : [
-                  { label: 'Service Type', value: b.serviceType },
-                  { label: 'Service Fees', value: `₹${b.serviceFees}` },
+                  { label: 'Service Type', value: displayBillingText(b.serviceType) },
+                  { label: 'Service Fees', value: displayBillingAmount(b.serviceFees) },
                   ...(b.packageType && b.packageType !== '—'
                     ? [
                         { label: 'Package Type', value: b.packageType },

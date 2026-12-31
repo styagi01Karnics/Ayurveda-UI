@@ -32,7 +32,7 @@ export function formatString (str: string): string {
  */
 export function formatPersonName(value: string | null | undefined): string {
   if (value == null) return '';
-  const trimmed = value.trim();
+  const trimmed = String(value).trim();
   if (!trimmed || trimmed === '—') return trimmed;
   return trimmed
     .split(/\s+/)
@@ -61,7 +61,7 @@ export function formatPersonName(value: string | null | undefined): string {
  */
 export function formatToDDMMYYYY(value?: string | null): string {
   if (value == null) return '—';
-  const trimmed = value.trim();
+  const trimmed = String(value).trim();
   if (!trimmed || trimmed === '—') return '—';
 
   // ISO date: YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss

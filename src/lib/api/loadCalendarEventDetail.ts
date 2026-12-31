@@ -101,9 +101,13 @@ export async function loadCalendarEventDetail(
 
     const { lastVisit, nextVisit } = resolveVisitHistory(appointments, record);
     const doshaName = medicalAssessment?.ayurvedicAssessment?.dosha?.name;
+    const currentImbalances =
+      medicalAssessment?.ayurvedicAssessment?.currentImbalances;
+    const pastConditions =
+      medicalAssessment?.medicalHistory?.pastMedicalConditions;
     const condition =
-      medicalAssessment?.ayurvedicAssessment?.currentImbalances?.trim() ||
-      medicalAssessment?.medicalHistory?.pastMedicalConditions?.trim() ||
+      (typeof currentImbalances === 'string' && currentImbalances.trim()) ||
+      (typeof pastConditions === 'string' && pastConditions.trim()) ||
       '—';
 
     const doctorName =
@@ -113,25 +117,35 @@ export async function loadCalendarEventDetail(
       fallback.doctorName;
 
     const doctorRole =
-      doctor?.specialization?.trim() ||
-      doctor?.qualification?.trim() ||
+      (typeof doctor?.specialization === 'string' && doctor.specialization.trim()) ||
+      (typeof doctor?.qualification === 'string' && doctor.qualification.trim()) ||
       fallback.doctorRole;
 
-    const gender = patient?.gender
-      ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1).toLowerCase()
+    const genderValue =
+      typeof patient?.gender === 'string' ? patient.gender.trim() : '';
+    const gender = genderValue
+      ? genderValue.charAt(0).toUpperCase() + genderValue.slice(1).toLowerCase()
       : '—';
+
+    const doctorLabel =
+      typeof doctorName === 'string' && doctorName.trim()
+        ? doctorName.trim()
+        : fallback.doctorName;
 
     return {
       id: record.id,
       title: resolveCalendarEventTitle(record.visitType),
       appointmentDate: record.appointmentDate,
-      doctorName: /^dr\.?\s/i.test(doctorName) ? doctorName : `Dr. ${doctorName}`,
+      doctorName: /^dr\.?\s/i.test(doctorLabel) ? doctorLabel : `Dr. ${doctorLabel}`,
       doctorRole,
-      patientName: patient?.fullName ?? record.patient,
+      patientName:
+        typeof patient?.fullName === 'string' && patient.fullName.trim()
+          ? patient.fullName
+          : record.patient,
       patientAge: patient?.age != null ? `${patient.age}yrs` : '—',
       patientGender: gender,
       visitType: record.visitType,
-      dosha: doshaName?.trim() || '—',
+      dosha: typeof doshaName === 'string' && doshaName.trim() ? doshaName.trim() : '—',
       condition,
       lastVisit,
       nextVisit,

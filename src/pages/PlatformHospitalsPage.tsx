@@ -11,6 +11,8 @@ import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { Select } from '@/components/ui/Select';
 import { ApiError } from '@/lib/api/client';
+import { applyApiFieldErrors } from '@/lib/applyApiFieldErrors';
+import { resolveErrorMessage } from '@/lib/uiMessages';
 import {
   createHospital,
   deleteHospital,
@@ -24,10 +26,7 @@ import {
   type PlatformHospitalDto,
 } from '@/lib/api/roles';
 import { useClientPagination } from '@/hooks/useClientPagination';
-import {
-  CITIES_BY_STATE,
-  INDIAN_STATES,
-} from '@/lib/validation/signup.schema';
+import { useIndianLocations } from '@/hooks/useIndianLocations';
 import {
   fileToDataUrl,
   onboardHospitalSchema,
@@ -97,6 +96,7 @@ export function PlatformHospitalsPage() {
     register,
     handleSubmit,
     watch,
+    setError,
     setValue,
     reset,
     formState: { errors, isSubmitting },
@@ -106,9 +106,16 @@ export function PlatformHospitalsPage() {
   });
 
   const selectedState = watch('state');
-  const cityOptions = selectedState
-    ? (CITIES_BY_STATE[selectedState] ?? [])
-    : [];
+  const selectedCity = watch('city');
+  const { states, cities: cityOptions, citiesLoading } = useIndianLocations(
+    selectedState,
+    selectedCity,
+  );
+  const {
+    states: editStates,
+    cities: editCities,
+    citiesLoading: editCitiesLoading,
+  } = useIndianLocations(editForm.state, editForm.city);
 
   const loadHospitals = useCallback(async () => {
     setLoadingList(true);
@@ -199,12 +206,13 @@ export function PlatformHospitalsPage() {
           : 'Clinic and admin were created successfully.',
       });
     } catch (err) {
-      const message =
-        err instanceof ApiError
-          ? err.message
-          : 'Could not create clinic. Please try again.';
+      applyApiFieldErrors(setError, err);
+      const message = resolveErrorMessage(
+        err,
+        'Could not create clinic. Please try again.',
+      );
       setSubmitError(message);
-      showToast({ title: 'Onboard failed', message });
+      showToast({ title: 'Onboard failed', message, variant: 'error' });
     }
   };
 
@@ -459,16 +467,29 @@ export function PlatformHospitalsPage() {
             }
           />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input
+            <Select
+              searchable
+              searchPlaceholder="Search state"
               label="State"
+              placeholder="Select state"
+              options={editStates}
               value={editForm.state}
               onChange={(e) =>
-                setEditForm((f) => ({ ...f, state: e.target.value }))
+                setEditForm((f) => ({
+                  ...f,
+                  state: e.target.value,
+                  city: '',
+                }))
               }
             />
-            <Input
+            <Select
+              searchable
+              searchPlaceholder="Search city"
               label="City"
+              placeholder={editCitiesLoading ? 'Loading cities...' : 'Select city'}
+              options={editCities}
               value={editForm.city}
+              disabled={!editForm.state || editCitiesLoading}
               onChange={(e) =>
                 setEditForm((f) => ({ ...f, city: e.target.value }))
               }
@@ -538,18 +559,22 @@ export function PlatformHospitalsPage() {
                   </div>
                   <div className="grid gap-4 sm:grid-cols-3">
                     <Select
+                      searchable
+                      searchPlaceholder="Search state"
                       label="State"
                       placeholder="Select state"
-                      options={[...INDIAN_STATES]}
+                      options={states}
                       error={errors.state?.message}
                       {...register('state')}
                     />
                     <Select
+                      searchable
+                      searchPlaceholder="Search city"
                       label="City"
-                      placeholder="Select city"
+                      placeholder={citiesLoading ? 'Loading cities...' : 'Select city'}
                       options={cityOptions}
                       error={errors.city?.message}
-                      disabled={!selectedState}
+                      disabled={!selectedState || citiesLoading}
                       {...register('city')}
                     />
                     <Input

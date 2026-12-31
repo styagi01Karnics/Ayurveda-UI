@@ -46,7 +46,7 @@ import {
   getAllDoctors,
   resolveLoginDoctorId,
 } from '@/lib/api/doctors';
-import { getStoredUser } from '@/lib/auth';
+import { getStoredUser, isDoctorLogin } from '@/lib/auth';
 import {
   cancelFollowUp,
   createFollowUp,
@@ -160,11 +160,15 @@ export function AppointmentsPage() {
     reload: reloadAll,
   } = useAsyncData(async () => {
     const currentUser = getStoredUser();
-    const scopeDoctorId =
-      (currentUser?.apiRole ?? '').toUpperCase() === 'DOCTOR'
-        ? await resolveLoginDoctorId(currentUser?.userCode, currentUser?.email)
-        : undefined;
-    const doctorBlocked = (currentUser?.apiRole ?? '').toUpperCase() === 'DOCTOR' && !scopeDoctorId;
+    const doctorLogin = isDoctorLogin(currentUser);
+    const scopeDoctorId = doctorLogin
+      ? await resolveLoginDoctorId(
+          currentUser?.userCode,
+          currentUser?.email,
+          currentUser?.doctorId,
+        )
+      : undefined;
+    const doctorBlocked = doctorLogin && !scopeDoctorId;
     const [doctors, therapists, categories, therapies, doshas, consultationTypes, appointments, patients, followUpDtos] =
       await Promise.all([
         getActiveDoctors().catch(() => getAllDoctors().catch(() => [])),
