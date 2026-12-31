@@ -19,7 +19,10 @@ export function getAllDoctorsPaged(
 export async function resolveLoginDoctorId(
   userCode?: string,
   email?: string,
+  doctorId?: string,
 ): Promise<string | undefined> {
+  const storedId = doctorId?.trim();
+  if (storedId) return storedId;
   if (!userCode && !email) return undefined;
   const doctors = await getAllDoctors().catch(() => []);
   const byCode = userCode

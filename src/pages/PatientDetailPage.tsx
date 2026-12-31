@@ -13,24 +13,8 @@ import { PatientBreadcrumbs } from '@/components/patients/PatientsTable';
 import { AsyncStatus } from '@/components/ui/AsyncStatus';
 import { Card } from '@/components/ui/Card';
 import { useAsyncData } from '@/hooks/useAsyncData';
-import {
-  getAppointmentsByPatientId,
-  getMedicalAssessmentByPatientId,
-} from '@/lib/api/appointments';
 import { getInvoices } from '@/lib/api/billing';
-import { getPackagesByPatientId } from '@/lib/api/packages';
-import { getAllDoctors } from '@/lib/api/doctors';
-import { getDocumentsByPatientId } from '@/lib/api/documents';
-import {
-  mapInvoicesToPatientBilling,
-  mapMedicalAssessmentDtoToUi,
-  mapPatientPackageToBillingMembership,
-  mapPatientToDetail,
-  pickDosha,
-} from '@/lib/api/mappers';
-import { getPatientById } from '@/lib/api/patients';
-import { getTreatmentsByPatientId } from '@/lib/api/treatments';
-import { mapDocumentToReport } from '@/lib/documentUpload';
+import { loadPatientDetail } from '@/lib/api/loadPatientDetail';
 import type { PatientDetailTab } from '@/types/patientDetail';
 
 export function PatientDetailPage() {
@@ -45,133 +29,12 @@ export function PatientDetailPage() {
     async () => {
       if (!patientId) return null;
 
-      const [
-        apiPatient,
-        doctors,
-        appointments,
-        treatments,
-        medicalAssessment,
-        invoices,
-        packages,
-        documents,
-      ] = await Promise.all([
-        getPatientById(patientId),
-        getAllDoctors().catch(() => []),
-        getAppointmentsByPatientId(patientId).catch(() => []),
-        getTreatmentsByPatientId(patientId).catch(() => []),
-        getMedicalAssessmentByPatientId(patientId).catch(() => null),
+      const [detail, invoices] = await Promise.all([
+        loadPatientDetail(patientId),
         getInvoices({ patientId }).catch(() => []),
-        getPackagesByPatientId(patientId).catch(() => []),
-        getDocumentsByPatientId(patientId).catch(() => []),
       ]);
-
-      const latestAppointment = appointments[0];
-      const doctorId =
-        latestAppointment?.assignedDoctorId ?? latestAppointment?.doctorId;
-      const doctorName =
-        latestAppointment?.doctorName ??
-        (doctorId
-          ? doctors.find((d) => d.id === doctorId)?.name ??
-            doctors.find((d) => d.id === doctorId)?.doctorName
-          : undefined);
-
-      const treatment = treatments[0];
-      const appointmentServiceTypes = [
-        ...new Set(
-          (latestAppointment?.consultationTypes?.length
-            ? latestAppointment.consultationTypes
-            : [latestAppointment?.visitType ?? 'Consultation']
-          ).map((type) => {
-            const name = typeof type === 'string' ? type : type.name;
-            const normalized = name.toUpperCase().replace(/[\s-]+/g, '_');
-            if (normalized.includes('FOLLOW')) return 'Follow-up';
-            if (normalized.includes('THERAPY')) return 'Therapy';
-            return 'Consultation';
-          }),
-        ),
-      ];
-      const appointmentServiceType = appointmentServiceTypes.join(' + ');
-      const packageBilling = packages[0]
-        ? mapPatientPackageToBillingMembership(packages[0])
-        : {};
-
-      const medicalUi = mapMedicalAssessmentDtoToUi(
-        medicalAssessment,
-        apiPatient.gender,
-      );
-      medicalUi.reports = documents.map(mapDocumentToReport);
-      const { billing, invoice } = mapInvoicesToPatientBilling(invoices);
-      const doshaName =
-        medicalAssessment?.ayurvedicAssessment?.dosha?.name ?? undefined;
-
       setLatestInvoiceId(invoices[0]?.id ?? null);
-
-      return mapPatientToDetail(apiPatient, {
-        bookingId:
-          latestAppointment?.bookingId ?? latestAppointment?.id ?? '',
-        doctor: doctorName ?? '—',
-        dosha: pickDosha(doshaName),
-        visitType: latestAppointment
-          ? appointmentServiceTypes.includes('Therapy')
-            ? 'Therapy'
-            : 'Consultation'
-          : 'Consultation',
-        appointmentDate: latestAppointment?.registrationDate ?? undefined,
-        medicalAssessment: medicalUi,
-        personalInfo: {
-          serviceType: appointmentServiceType,
-          assignedDoctor: doctorName ?? '—',
-          therapyDuration: '—',
-          registrationDate: latestAppointment?.registrationDate ?? '',
-        },
-        treatmentFollowUp: {
-          treatmentPlanId: treatment?.treatmentPlanId,
-          assignedTherapistId: treatment?.assignedTherapistId,
-          treatmentName: treatment?.treatmentPlanName ?? '—',
-          startDate: treatment?.startDate ?? '—',
-          endDate: treatment?.endDate ?? '—',
-          totalSessions: treatment?.totalSessions ?? 0,
-          sessionsCompleted: treatment?.completedSessions ?? 0,
-          remainingSessions: treatment?.remainingSessions ?? 0,
-          assignedTherapist: treatment?.assignedTherapistName ?? '—',
-          nextFollowUp: treatment?.endDate ?? '—',
-          followUpDoctor: doctorName ?? '—',
-          reminder: '—',
-          appointmentHistory: appointments.slice(0, 5).map((appt) => ({
-            visitType: (appt.consultationTypes?.[0] ?? 'Consultation')
-              .toString()
-              .toLowerCase()
-              .includes('therapy')
-              ? 'Therapy'
-              : 'Consultation',
-            date:
-              appt.registrationDate ??
-              appt.appointmentDate ??
-              appt.createdAt?.slice(0, 10) ??
-              '—',
-            status: 'Scheduled' as const,
-          })),
-        },
-        billing: {
-          ...billing,
-          ...packageBilling,
-          serviceType: latestAppointment
-            ? (latestAppointment.consultationTypes?.[0] ?? 'Consultation')
-                .toString()
-                .replace(/_/g, ' ')
-            : billing.serviceType,
-        },
-        invoice: {
-          ...invoice,
-          doctorName: doctorName ?? invoice.doctorName,
-          address: apiPatient.address,
-          email: apiPatient.email,
-        },
-        treatmentStatus:
-          treatment?.treatmentStatus?.toUpperCase() === 'COMPLETED'
-            ? 'Discharged'
-            : 'Under Treatment',
-      });
+      return detail;
     },
     null,
     [patientId],

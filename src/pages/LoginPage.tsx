@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { login } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/client';
+import { applyApiFieldErrors } from '@/lib/applyApiFieldErrors';
+import { resolveErrorMessage } from '@/lib/uiMessages';
 import {
   DUMMY_LOGIN_CREDENTIALS,
   mapAuthTokenToSession,
@@ -39,6 +41,7 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
+    setError,
     setValue,
     watch,
     formState: { errors, isSubmitting },
@@ -130,11 +133,16 @@ export function LoginPage() {
       }
       navigate('/dashboard');
     } catch (error) {
-      if (error instanceof ApiError) {
-        setSubmitError(error.message);
-        return;
-      }
-      setSubmitError('Login failed. Please try again.');
+      applyApiFieldErrors(setError, error, {
+        username: 'emailOrUsername',
+        usernameOrEmail: 'emailOrUsername',
+        email: 'emailOrUsername',
+      });
+      setSubmitError(
+        error instanceof ApiError
+          ? error.message
+          : resolveErrorMessage(error, 'Login failed. Please try again.'),
+      );
     }
   };
 

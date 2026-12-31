@@ -14,6 +14,8 @@ import {
   type PublicTenantDto,
 } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/client';
+import { applyApiFieldErrors } from '@/lib/applyApiFieldErrors';
+import { resolveErrorMessage } from '@/lib/uiMessages';
 import { DUMMY_LOGIN_CREDENTIALS } from '@/lib/auth';
 import {
   hospitalForgotPasswordSchema,
@@ -108,7 +110,7 @@ export function ForgotPasswordPage() {
   const submitForgotPassword = async (payload: {
     usernameOrEmail: string;
     tenantCode?: string;
-  }) => {
+  }, form: typeof hospitalForm | typeof superAdminForm) => {
     setSubmitError(null);
     setSuccessMessage(null);
     try {
@@ -118,11 +120,12 @@ export function ForgotPasswordPage() {
           'If an account exists for that Gmail, a password reset link has been sent. Open the link in the email to choose a new password.',
       );
     } catch (error) {
-      if (error instanceof ApiError) {
-        setSubmitError(error.message);
-        return;
-      }
-      setSubmitError('Could not start password reset. Try again later.');
+      applyApiFieldErrors(form.setError, error);
+      setSubmitError(
+        error instanceof ApiError
+          ? error.message
+          : resolveErrorMessage(error, 'Could not start password reset. Try again later.'),
+      );
     }
   };
 
@@ -130,13 +133,13 @@ export function ForgotPasswordPage() {
     await submitForgotPassword({
       tenantCode: values.tenantCode,
       usernameOrEmail: values.usernameOrEmail.trim(),
-    });
+    }, hospitalForm);
   });
 
   const onSuperAdminSubmit = superAdminForm.handleSubmit(async (values) => {
     await submitForgotPassword({
       usernameOrEmail: values.usernameOrEmail.trim(),
-    });
+    }, superAdminForm);
   });
 
   const isSubmitting = isPlatform

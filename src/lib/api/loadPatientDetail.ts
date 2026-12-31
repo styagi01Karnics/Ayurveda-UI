@@ -9,6 +9,8 @@ import { getPackagesByPatientId } from '@/lib/api/packages';
 import { getAllDoctors } from '@/lib/api/doctors';
 import { getDocumentsByPatientId } from '@/lib/api/documents';
 import {
+  extractConsultationTypeNames,
+  formatConsultationTypeLabel,
   mapBillingDraftToPatientBilling,
   mapInvoicesToPatientBilling,
   mapMedicalAssessmentDtoToUi,
@@ -23,26 +25,22 @@ import { formatDoctorDegree } from '@/lib/clinicBranding';
 import { mapDocumentToReport } from '@/lib/documentUpload';
 import type { PatientDetail } from '@/types';
 
+function normalizeServiceTypeLabel(raw: string): string {
+  const normalized = raw.trim().toUpperCase().replace(/[\s-]+/g, '_');
+  if (normalized.includes('FOLLOW')) return 'Follow-up';
+  if (normalized.includes('THERAPY')) return 'Therapy';
+  return 'Consultation';
+}
+
 function getAppointmentServiceTypes(
   appointment: Awaited<ReturnType<typeof getAppointmentsByPatientId>>[number] | undefined,
 ): string[] {
   if (!appointment) return ['Consultation'];
-  const rawTypes = appointment.consultationTypes?.length
-    ? appointment.consultationTypes.map((type) =>
-        typeof type === 'string' ? type : type.name,
-      )
-    : [appointment.visitType ?? 'Consultation'];
-  const serviceTypes = rawTypes.map((rawType) => {
-    const normalized = rawType
-      .toString()
-      .trim()
-      .toUpperCase()
-      .replace(/[\s-]+/g, '_');
-    if (normalized.includes('FOLLOW')) return 'Follow-up';
-    if (normalized.includes('THERAPY')) return 'Therapy';
-    return 'Consultation';
-  });
-  return [...new Set(serviceTypes)];
+  const names = extractConsultationTypeNames(appointment.consultationTypes);
+  const rawTypes = names.length
+    ? names
+    : [formatConsultationTypeLabel(appointment.visitType) || 'Consultation'];
+  return [...new Set(rawTypes.map(normalizeServiceTypeLabel))];
 }
 
 export async function loadPatientDetail(
@@ -130,6 +128,12 @@ export async function loadPatientDetail(
   );
   medicalUi.reports = documents.map(mapDocumentToReport);
   const { billing, invoice } = mapInvoicesToPatientBilling(invoices);
+  const resolvedServiceFees =
+    Number(billingDraft.serviceFees) > 0
+      ? Number(billingDraft.serviceFees)
+      : latestAppointment && appointmentServiceFees > 0
+        ? appointmentServiceFees
+        : Number(billing.serviceFees) || 0;
   const doshaName =
     medicalAssessment?.ayurvedicAssessment?.dosha?.name ?? undefined;
 
@@ -175,6 +179,10 @@ export async function loadPatientDetail(
       followUpDoctor: doctorName ?? '',
       reminder: '',
       appointmentHistory: appointments.slice(0, 5).map((appt) => ({
+        id: appt.bookingId ?? appt.id,
+        patientId: appt.patientId ?? patientId,
+        assignedDoctorId: appt.assignedDoctorId ?? appt.doctorId,
+        doctor: appt.doctorName ?? doctorName,
         visitType:
           getAppointmentServiceTypes(appt).includes('Therapy')
             ? 'Therapy'
@@ -185,6 +193,7 @@ export async function loadPatientDetail(
           appt.createdAt?.slice(0, 10) ??
           '',
         status: 'Scheduled' as const,
+        slotTime: appt.slotTime ?? appt.scheduleTime,
       })),
     },
     billing: {
@@ -212,16 +221,16 @@ export async function loadPatientDetail(
         billing.discountApplied,
       serviceType: latestAppointment
         ? appointmentServiceType
-        : billingDraft.serviceType || billing.serviceType,
-      serviceFees: latestAppointment
-        ? appointmentServiceFees
-        : (billingDraft.serviceFees ?? billing.serviceFees),
+        : formatConsultationTypeLabel(
+            billingDraft.serviceType || billing.serviceType,
+          ) || 'Consultation',
+      serviceFees: resolvedServiceFees,
       billingServices: latestAppointment
         ? [
             {
               ...(billingDraft.billingServices?.[0] ?? {}),
               serviceType: appointmentServiceType,
-              serviceFees: appointmentServiceFees,
+              serviceFees: resolvedServiceFees,
             },
           ]
         : billingDraft.billingServices,

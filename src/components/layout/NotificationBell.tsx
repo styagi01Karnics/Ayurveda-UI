@@ -50,7 +50,7 @@ export function NotificationBell() {
   const user = getStoredUser();
   const userId = user?.id?.trim() || '';
   const userCode = user?.userCode?.trim() || '';
-  const roleId = (user?.apiRole || user?.role || '').trim().toUpperCase().replace(/\s+/g, '_');
+  const roleId = (user?.tenantRoleId || '').trim();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<NotificationDto[]>([]);
@@ -68,8 +68,8 @@ export function NotificationBell() {
     setError(null);
     try {
       const [list, count] = await Promise.all([
-        getNotifications({ userId, userCode, roleId: roleId || undefined }),
-        getUnreadNotificationCount(userId, roleId || undefined, userCode),
+        getNotifications({ userId, userCode: userCode || undefined }),
+        getUnreadNotificationCount(userId, undefined, userCode || undefined),
       ]);
       const sorted = [...list].sort((a, b) => {
         const aTime = Date.parse(a.createdAt) || 0;
@@ -91,8 +91,15 @@ export function NotificationBell() {
     void refresh();
     const interval = window.setInterval(() => {
       void refresh();
-    }, 60_000);
-    return () => window.clearInterval(interval);
+    }, 15_000);
+    const onFocus = () => {
+      void refresh();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [refresh]);
 
   useEffect(() => {

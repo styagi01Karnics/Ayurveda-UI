@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import {
   CalendarEventCard,
@@ -20,15 +21,20 @@ export function CalendarEventModal({
 }: CalendarEventModalProps) {
   if (!open) return null;
 
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Appointment details"
+    >
       <button
         type="button"
         className="absolute inset-0 bg-black/40"
         onClick={onClose}
         aria-label="Close"
       />
-      <div className="relative z-10 w-full max-w-[22rem] overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div className="relative z-10 max-h-[90vh] w-full max-w-[22rem] overflow-y-auto rounded-2xl bg-white shadow-2xl">
         <button
           type="button"
           onClick={onClose}
@@ -44,6 +50,7 @@ export function CalendarEventModal({
           <CalendarEventCard event={event} />
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

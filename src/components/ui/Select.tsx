@@ -28,6 +28,9 @@ interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   footer?: ReactNode | ((close: () => void) => ReactNode);
   /** Preferred placement of the dropdown menu. 'auto' will flip based on viewport space. */
   placement?: SelectPlacement;
+  /** Show a search field in the open menu so the user can type to filter options. */
+  searchable?: boolean;
+  searchPlaceholder?: string;
 }
 
 function normalizeOption(option: SelectOption): { value: string; label: string } {
@@ -56,6 +59,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
       onBlur,
       disabled,
       placement = 'auto',
+      searchable = false,
+      searchPlaceholder = 'Search',
       ...props
     },
     ref,
@@ -66,6 +71,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         ? 'align-middle font-sans text-[13px] font-medium leading-none tracking-normal text-[#404040]'
         : 'field-label';
     const [open, setOpen] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
     const [selectedValue, setSelectedValue] = useState(
       () => String(value ?? defaultValue ?? ''),
     );
@@ -77,7 +83,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     }>({ top: 0, left: 0, width: 0, placement: 'bottom' });
     const rootRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement | null>(null);
-    const menuRef = useRef<HTMLUListElement | null>(null);
+    const menuRef = useRef<HTMLDivElement | null>(null);
+    const searchRef = useRef<HTMLInputElement | null>(null);
     const hiddenRef = useRef<HTMLSelectElement | null>(null);
 
     useEffect(() => {
@@ -137,7 +144,17 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     useLayoutEffect(() => {
       if (!open) return;
       updateMenuBox();
-    }, [open, updateMenuBox, options]);
+    }, [open, updateMenuBox, options, searchQuery]);
+
+    useEffect(() => {
+      if (!open) {
+        setSearchQuery('');
+        return;
+      }
+      if (searchable) {
+        searchRef.current?.focus();
+      }
+    }, [open, searchable]);
 
     useEffect(() => {
       if (!open) return;
@@ -208,12 +225,19 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     const selectedLabel =
       normalized.find((option) => option.value === selectedValue)?.label ?? '';
     const hasValue = selectedValue !== '';
+    const query = searchQuery.trim().toLowerCase();
+    const visibleOptions = query
+      ? normalized.filter(
+          (option) =>
+            option.label.toLowerCase().includes(query) ||
+            option.value.toLowerCase().includes(query),
+        )
+      : normalized;
 
     const menu = open ? (
-      <ul
+      <div
         ref={menuRef}
-        className="max-h-56 overflow-auto rounded-lg border border-[#EFF0F6] bg-white py-1.5 shadow-[0_0_3px_1px_#BE880B26]"
-        role="listbox"
+        className="overflow-hidden rounded-lg border border-[#EFF0F6] bg-white shadow-[0_0_3px_1px_#BE880B26]"
         style={{
           position: 'fixed',
           top: menuBox.top,
@@ -222,45 +246,79 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           zIndex: 9999,
         }}
       >
-        <li role="option" aria-selected={!hasValue}>
-          <button
-            type="button"
-            className={cn(
-              'w-full px-4 py-2.5 text-left font-sans text-xs font-semibold',
-              !hasValue
-                ? 'bg-[#422C23] text-white'
-                : 'text-[#422C23] hover:bg-[#FBF6E8]',
-            )}
-            onClick={() => pick('')}
-          >
-            {placeholder}
-          </button>
-        </li>
-        {normalized.map((option, index) => {
-          const active = option.value === selectedValue;
-          return (
-            <li
-              key={`${option.value}-${index}`}
-              role="option"
-              aria-selected={active}
-            >
+        {searchable && (
+          <div className="border-b border-[#EFF0F6] p-2">
+            <input
+              ref={searchRef}
+              type="search"
+              value={searchQuery}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              className="w-full rounded-md border border-gray-200 bg-white px-3 py-2 font-sans text-xs text-[#161616] placeholder:text-gray-400 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20"
+              onChange={(event) => setSearchQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  setOpen(false);
+                  return;
+                }
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  const first = visibleOptions[0];
+                  if (first) pick(first.value);
+                }
+              }}
+            />
+          </div>
+        )}
+        <ul className="max-h-72 overflow-auto py-1.5" role="listbox">
+          {!query && (
+            <li role="option" aria-selected={!hasValue}>
               <button
                 type="button"
                 className={cn(
                   'w-full px-4 py-2.5 text-left font-sans text-xs font-semibold',
-                  active
+                  !hasValue
                     ? 'bg-[#422C23] text-white'
                     : 'text-[#422C23] hover:bg-[#FBF6E8]',
                 )}
-                onClick={() => pick(option.value)}
+                onClick={() => pick('')}
               >
-                {option.label}
+                {placeholder}
               </button>
             </li>
-          );
-        })}
-        {typeof footer === 'function' ? footer(() => setOpen(false)) : footer}
-      </ul>
+          )}
+          {visibleOptions.map((option, index) => {
+            const active = option.value === selectedValue;
+            return (
+              <li
+                key={`${option.value}-${index}`}
+                role="option"
+                aria-selected={active}
+              >
+                <button
+                  type="button"
+                  className={cn(
+                    'w-full px-4 py-2.5 text-left font-sans text-xs font-semibold',
+                    active
+                      ? 'bg-[#422C23] text-white'
+                      : 'text-[#422C23] hover:bg-[#FBF6E8]',
+                  )}
+                  onClick={() => pick(option.value)}
+                >
+                  {option.label}
+                </button>
+              </li>
+            );
+          })}
+          {searchable && query && visibleOptions.length === 0 && (
+            <li className="px-4 py-2.5 font-sans text-xs text-[#737373]">
+              No matches found
+            </li>
+          )}
+          {typeof footer === 'function' ? footer(() => setOpen(false)) : footer}
+        </ul>
+      </div>
     ) : null;
 
     return (
@@ -323,7 +381,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           )}
         >
           <span className="min-w-0 truncate">
-            {hasValue ? selectedLabel : placeholder}
+            {hasValue ? selectedLabel || selectedValue : placeholder}
           </span>
           <ChevronDown
             className={cn(

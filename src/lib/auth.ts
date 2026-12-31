@@ -351,6 +351,21 @@ export function isHospitalAdmin(user: AuthUser | null | undefined): boolean {
   return raw === 'ADMIN' || raw === 'SUPER_ADMIN';
 }
 
+function normalizeRoleToken(value?: string | null): string {
+  return (value ?? '').trim().toUpperCase().replace(/\s+/g, '_');
+}
+
+/** Doctor login, including tenant role labels such as "Doctor". */
+export function isDoctorLogin(user: AuthUser | null | undefined): boolean {
+  if (!user) return false;
+  return [
+    user.apiRole,
+    user.role,
+    user.tenantRoleName,
+    user.tenantRoleCode,
+  ].some((value) => normalizeRoleToken(value) === 'DOCTOR');
+}
+
 export function mapUserResponseToAuthUser(
   user: UserResponse,
   tenant?: AuthTokenResponse['tenant'],
@@ -367,6 +382,9 @@ export function mapUserResponseToAuthUser(
     email: user.email,
     username: user.username,
     userCode: user.userCode,
+    doctorId:
+      user.doctorId ||
+      (typeof user.doctor?.id === 'string' ? user.doctor.id : undefined),
     tenantId: user.tenantId,
     tenantCode: user.tenantCode ?? tenant?.tenantCode,
     city: tenant?.city,

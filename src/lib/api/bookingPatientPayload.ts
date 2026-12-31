@@ -1,6 +1,10 @@
 import { toApiGender, toApiIdProofType } from '@/lib/api/mappers';
 import type { CreatePatientPayload } from '@/lib/api/types';
-import type { CreatePatientValues } from '@/lib/validation/patient.schema';
+import {
+  normalizeIndianMobileInput,
+  type CreatePatientValues,
+} from '@/lib/validation/patient.schema';
+
 function hasText(value?: string | null): value is string {
   return Boolean(value?.trim());
 }
@@ -27,7 +31,7 @@ export function toPatientPayload(data: CreatePatientValues): CreatePatientPayloa
     ? Number(data.age)
     : computeAgeFromDob(data.dateOfBirth);
 
-  const mobile = data.mobileNumber.trim();
+  const mobile = normalizeIndianMobileInput(data.mobileNumber);
   const payload: CreatePatientPayload = {
     fullName: data.fullName.trim(),
     gender: toApiGender(data.gender),
@@ -46,20 +50,18 @@ export function toPatientPayload(data: CreatePatientValues): CreatePatientPayloa
   }
 
   if (hasText(data.state)) {
-    const state = cleanAlphaText(data.state);
-    if (state) payload.state = state;
+    payload.state = data.state.trim();
   }
 
   if (hasText(data.city)) {
-    const city = cleanAlphaText(data.city);
-    if (city) payload.city = city;
+    payload.city = data.city.trim();
   }
 
   if (hasText(data.permanentAddress)) {
     payload.address = data.permanentAddress.trim();
   }
 
-  const emergencyPhone = data.emergencyPhone?.trim();
+  const emergencyPhone = normalizeIndianMobileInput(data.emergencyPhone ?? '');
   if (hasText(emergencyPhone) && emergencyPhone !== mobile) {
     payload.emergencyPhoneNumber = emergencyPhone;
     if (hasText(data.emergencyName)) {

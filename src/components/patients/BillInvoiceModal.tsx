@@ -11,17 +11,37 @@ interface BillInvoiceModalProps {
   open: boolean;
   onClose: () => void;
   invoiceId: string | null;
+  previewBill?: BillInvoiceView | null;
 }
 
-export function BillInvoiceModal({ open, onClose, invoiceId }: BillInvoiceModalProps) {
+export function BillInvoiceModal({
+  open,
+  onClose,
+  invoiceId,
+  previewBill = null,
+}: BillInvoiceModalProps) {
   const [bill, setBill] = useState<BillInvoiceView | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open || !invoiceId) {
+    if (!open) {
       setBill(null);
       setError(null);
+      setLoading(false);
+      return;
+    }
+
+    if (previewBill) {
+      setBill(previewBill);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+
+    if (!invoiceId) {
+      setBill(null);
+      setError('Invoice preview is not available yet.');
       setLoading(false);
       return;
     }
@@ -51,7 +71,7 @@ export function BillInvoiceModal({ open, onClose, invoiceId }: BillInvoiceModalP
     return () => {
       cancelled = true;
     };
-  }, [open, invoiceId]);
+  }, [open, invoiceId, previewBill]);
 
   if (!open) return null;
 

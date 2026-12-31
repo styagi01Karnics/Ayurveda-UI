@@ -1,5 +1,6 @@
 import { beforeEach, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
+import { resetIndianLocationsCache } from '@/lib/indianLocations';
 import * as appointmentsApi from '@/lib/api/appointments';
 import { mockPatientDtos } from './fixtures';
 import { initialAppointments, initialFollowUps } from '@/data/mock/appointments';
@@ -83,6 +84,7 @@ vi.mock('@/lib/api/doctors', () => ({
   })),
   deleteDoctor: vi.fn(async () => undefined),
   updateDoctorStatus: vi.fn(async () => ({ id: 'doc-1', status: 'INACTIVE' })),
+  resolveLoginDoctorId: vi.fn(async () => undefined),
 }));
 
 vi.mock('@/lib/api/therapists', () => ({
@@ -948,6 +950,26 @@ vi.mock('@/lib/api/auth', () => ({
   }),
 }));
 
+vi.mock('@/lib/api/notifications', () => ({
+  getNotifications: vi.fn(async () => []),
+  getUnreadNotificationCount: vi.fn(async () => 0),
+  getNotificationById: vi.fn(),
+  createNotification: vi.fn(async (payload: { title?: string }) => ({
+    id: 'notif-1',
+    recipientUserId: 'user-1',
+    title: payload.title ?? 'New appointment',
+    message: 'Booked',
+    type: 'APPOINTMENT',
+    priority: 'MEDIUM',
+    read: false,
+    createdAt: '2026-12-31T10:00:00',
+  })),
+  sendEmail: vi.fn(async () => undefined),
+  markNotificationRead: vi.fn(async () => ({})),
+  markAllNotificationsRead: vi.fn(async () => undefined),
+  deleteNotification: vi.fn(async () => undefined),
+}));
+
 vi.mock('@/lib/api/roles', () => ({
   getUiPages: vi.fn(async () => {
     throw new Error('ui-pages unavailable in tests');
@@ -1216,7 +1238,49 @@ vi.mock('@/lib/api/dashboard', async (importOriginal) => {
   };
 });
 
+const originalFetch = globalThis.fetch.bind(globalThis);
+
+function jsonResponse(body: unknown) {
+  return {
+    ok: true,
+    json: async () => body,
+  } as Response;
+}
+
 beforeEach(() => {
   window.scrollTo = vi.fn();
   vi.clearAllMocks();
+  resetIndianLocationsCache();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (!url.includes('countriesnow.space')) {
+        return originalFetch(input, init);
+      }
+      if (url.includes('/countries/states/q')) {
+        return jsonResponse({
+          error: false,
+          data: {
+            states: [
+              { name: 'Delhi' },
+              { name: 'Maharashtra' },
+              { name: 'Uttarakhand' },
+            ],
+          },
+        });
+      }
+      if (url.includes('/countries/state/cities/q')) {
+        const state = new URL(url).searchParams.get('state');
+        const data =
+          state === 'Uttarakhand'
+            ? ['Dehradun', 'Haldwani', 'Pithoragarh']
+            : state === 'Delhi'
+              ? ['New Delhi']
+              : ['Mumbai', 'Pune', 'Nagpur'];
+        return jsonResponse({ error: false, data });
+      }
+      return jsonResponse({ error: false, data: [] });
+    }),
+  );
 });

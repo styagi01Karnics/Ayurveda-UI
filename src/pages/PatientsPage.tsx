@@ -15,15 +15,15 @@ import { FILTER_OPTIONS } from '@/data/mock/patients';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { useClientPagination } from '@/hooks/useClientPagination';
 import {
-  getAppointmentPatients,
   getBookingDoshas,
   type PatientListTab,
 } from '@/lib/api/appointments';
 import { getActiveConsultationTypes } from '@/lib/api/consultationTypes';
 import { resolveLoginDoctorId } from '@/lib/api/doctors';
 import { getInvoices } from '@/lib/api/billing';
+import { loadPatientTabRows } from '@/lib/api/loadPatientTab';
 import { mapPatientAppointmentListItemToPatientRecord } from '@/lib/api/mappers';
-import { getStoredUser } from '@/lib/auth';
+import { getStoredUser, isDoctorLogin } from '@/lib/auth';
 import { resolveErrorMessage, UI_MESSAGES } from '@/lib/uiMessages';
 import type { PatientRecord, PatientStatus, VisitType } from '@/types';
 
@@ -76,15 +76,19 @@ export function PatientsPage() {
   } = useAsyncData(
     async () => {
       const currentUser = getStoredUser();
-      const isDoctorLogin = (currentUser?.apiRole ?? '').toUpperCase() === 'DOCTOR';
-      const loginDoctorId = isDoctorLogin
-        ? await resolveLoginDoctorId(currentUser?.userCode, currentUser?.email)
+      const doctorLogin = isDoctorLogin(currentUser);
+      const loginDoctorId = doctorLogin
+        ? await resolveLoginDoctorId(
+            currentUser?.userCode,
+            currentUser?.email,
+            currentUser?.doctorId,
+          )
         : undefined;
       const consultationTypes = await getActiveConsultationTypes().catch(() => []);
       const [rows, doshas] = await Promise.all([
-        isDoctorLogin && !loginDoctorId
+        doctorLogin && !loginDoctorId
           ? Promise.resolve([])
-          : getAppointmentPatients({
+          : loadPatientTabRows({
               statusTab,
               search: patientIdQuery.trim() || undefined,
               bookingStatus: toApiBookingStatus(statusFilter),
@@ -93,7 +97,7 @@ export function PatientsPage() {
                 consultationTypes,
               ),
               doshaId: doshaFilter || undefined,
-              doctorId: isDoctorLogin ? loginDoctorId : undefined,
+              doctorId: doctorLogin ? loginDoctorId : undefined,
               page: 0,
               size: 100,
             }),

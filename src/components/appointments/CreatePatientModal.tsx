@@ -2,13 +2,15 @@ import {
   useEffect,
   useMemo,
   useState,
+  type ChangeEvent,
   type Dispatch,
   type ReactNode,
   type SetStateAction,
 } from 'react';
+import type { UseFormRegisterReturn } from 'react-hook-form';
 import { FileText, Trash2, X } from 'lucide-react';
 import { DocumentUploadDropzone } from '@/components/ui/DocumentUploadDropzone';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldValues, type UseFormSetError } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -31,6 +33,9 @@ import {
   submitBookingStep3,
 } from '@/lib/api/booking';
 import { ApiError } from '@/lib/api/client';
+import { BOOKING_FIELD_MAP } from '@/lib/api/apiErrors';
+import { applyApiFieldErrors } from '@/lib/applyApiFieldErrors';
+import { resolveErrorMessage } from '@/lib/uiMessages';
 import { getActiveTherapists, mapTherapistSelectOptions, filterTherapistsByTherapyIds } from '@/lib/api/therapists';
 import { getMedicalHistoryOptions } from '@/data/mock/medicalHistoryDefaults';
 import type { TherapistDto } from '@/lib/api/types';
@@ -43,6 +48,7 @@ import {
   includesTherapyTypeIds,
   OCCUPATION_OPTIONS,
   patientCategoryStepSchema,
+  normalizeIndianMobileInput,
   patientStep1BookingFormSchema,
   patientStep2Schema,
   patientStep3Schema,
@@ -54,13 +60,38 @@ import {
   type PatientStep2Values,
   type PatientStep3Values,
 } from '@/lib/validation/patient.schema';
-import { INDIAN_STATES, CITIES_BY_STATE } from '@/lib/validation/signup.schema';
+import { useIndianLocations } from '@/hooks/useIndianLocations';
 import {
   bookingDateInputProps,
   BOOKING_TIME_OPTIONS,
   DEFAULT_SESSION_FREQUENCY,
   getTodayIsoDate,
 } from '@/lib/bookingConstraints';
+
+function bindIndianMobileRegister(
+  registered: UseFormRegisterReturn,
+  validateField: () => void,
+) {
+  return {
+    ...registered,
+    inputMode: 'numeric' as const,
+    autoComplete: 'tel',
+    maxLength: 10,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      event.target.value = normalizeIndianMobileInput(event.target.value);
+      const result = registered.onChange(event);
+      if (event.target.value.length === 0 || event.target.value.length === 10) {
+        validateField();
+      }
+      return result;
+    },
+    onBlur: (event: ChangeEvent<HTMLInputElement>) => {
+      const result = registered.onBlur(event);
+      validateField();
+      return result;
+    },
+  };
+}
 
 const PHYSICAL_EXAM_FIELD_LABELS = {
   weight: 'Weight (kg)',
@@ -139,7 +170,6 @@ export function CreatePatientModal({
     null,
   );
   const [stepSubmitting, setStepSubmitting] = useState(false);
-  const [cityOptions, setCityOptions] = useState<string[]>([]);
   const [categoryTherapyOptions, setCategoryTherapyOptions] = useState<
     TagOption[]
   >([]);
@@ -158,6 +188,8 @@ export function CreatePatientModal({
 
   const step1Form = useForm<PatientStep1Values>({
     resolver: zodResolver(patientStep1BookingFormSchema),
+    mode: 'onTouched',
+    reValidateMode: 'onChange',
     defaultValues: {
       consultationTypeIds: [],
       appointmentTime: ' ',
@@ -261,14 +293,19 @@ export function CreatePatientModal({
     onClose();
   };
 
-  const showStepError = (err: unknown, fallback: string) => {
-    const message =
-      err instanceof ApiError
-        ? err.message
-        : err instanceof Error
-          ? err.message
-          : fallback;
-    showToast({ title: 'Booking failed', message });
+  const showStepError = <T extends FieldValues>(
+    err: unknown,
+    fallback: string,
+    setError?: UseFormSetError<T>,
+  ) => {
+    if (setError) {
+      applyApiFieldErrors(setError, err, BOOKING_FIELD_MAP);
+    }
+    showToast({
+      title: 'Booking failed',
+      message: resolveErrorMessage(err, fallback),
+      variant: 'error',
+    });
   };
 
   const mergeCompleteData = (
@@ -313,11 +350,11 @@ export function CreatePatientModal({
       setStepIndex(1);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        const message = err.message || 'Email already registered';
+        const message = resolveErrorMessage(err, 'Email already registered');
         step1Form.setError('email', { type: 'manual', message });
         showToast({ title: 'Booking failed', message, variant: 'error' });
       } else {
-        showStepError(err, 'Failed to create appointment.');
+        showStepError(err, 'Failed to create appointment.', step1Form.setError);
       }
     } finally {
       setStepSubmitting(false);
@@ -344,7 +381,7 @@ export function CreatePatientModal({
       }
       setStepIndex((index) => index + 1);
     } catch (err) {
-      showStepError(err, 'Failed to save category.');
+      showStepError(err, 'Failed to save category.', categoryForm.setError);
     } finally {
       setStepSubmitting(false);
     }
@@ -378,7 +415,7 @@ export function CreatePatientModal({
       }
       setStepIndex((index) => index + 1);
     } catch (err) {
-      showStepError(err, 'Failed to book therapy appointment.');
+      showStepError(err, 'Failed to book therapy appointment.', step2Form.setError);
     } finally {
       setStepSubmitting(false);
     }
@@ -401,7 +438,7 @@ export function CreatePatientModal({
       );
       await finishBooking(bookingSession, complete, medicalAssessment);
     } catch (err) {
-      showStepError(err, 'Failed to save medical assessment.');
+      showStepError(err, 'Failed to save medical assessment.', step3Form.setError);
     } finally {
       setStepSubmitting(false);
     }
@@ -464,6 +501,11 @@ export function CreatePatientModal({
   };
 
   const selectedState = step1Form.watch('state');
+  const selectedCity = step1Form.watch('city');
+  const { states, cities: cityOptions, citiesLoading } = useIndianLocations(
+    selectedState,
+    selectedCity,
+  );
   const selectedGender = step1Form.watch('gender');
   const historyOptions = getMedicalHistoryOptions(selectedGender);
   const selectedCategory =
@@ -628,14 +670,6 @@ export function CreatePatientModal({
   }, [selectedCategory]);
 
   useEffect(() => {
-    if (selectedState && CITIES_BY_STATE[selectedState]) {
-      setCityOptions(CITIES_BY_STATE[selectedState]);
-    } else {
-      setCityOptions([]);
-    }
-  }, [selectedState]);
-
-  useEffect(() => {
     if (currentStepKey === 'therapy' && formData.treatmentCategory) {
       step2Form.setValue('treatmentCategory', formData.treatmentCategory);
     }
@@ -701,7 +735,18 @@ export function CreatePatientModal({
                 error={step1Form.formState.errors.dateOfBirth?.message}
                 {...step1Form.register('dateOfBirth')}
               />
-              <Input label="Mobile Number *" placeholder="Mobile Number" error={step1Form.formState.errors.mobileNumber?.message} {...step1Form.register('mobileNumber')} />
+              <Input
+                label="Mobile Number *"
+                placeholder="10-digit mobile number"
+                pattern="[6-9][0-9]{9}"
+                error={step1Form.formState.errors.mobileNumber?.message}
+                {...bindIndianMobileRegister(
+                  step1Form.register('mobileNumber'),
+                  () => {
+                    void step1Form.trigger('mobileNumber');
+                  },
+                )}
+              />
               <Select label="Gender *" placeholder="Gender" options={[...GENDER_OPTIONS]} error={step1Form.formState.errors.gender?.message} {...step1Form.register('gender')} />
               <TagInput
                 label="Consultation Type *"
@@ -757,9 +802,33 @@ export function CreatePatientModal({
           <FormSection title="Contact Information">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Input label="Email Address" type="email" placeholder="Email" error={step1Form.formState.errors.email?.message} {...step1Form.register('email')} />
-              <Select label="State" placeholder="Select State" options={[...INDIAN_STATES]} error={step1Form.formState.errors.state?.message} {...step1Form.register('state', { onChange: (e) => { setCityOptions(CITIES_BY_STATE[e.target.value] ?? []); step1Form.setValue('city', ''); } })} />
-              <Select label="City" placeholder="Select City" options={cityOptions} error={step1Form.formState.errors.city?.message} {...step1Form.register('city')} />
-              <Textarea label="Permanent Address" className="sm:col-span-2 lg:col-span-3" rows={3} error={step1Form.formState.errors.permanentAddress?.message} {...step1Form.register('permanentAddress')} />
+              <Select
+                searchable
+                searchPlaceholder="Search state"
+                label="State"
+                placeholder="Select State"
+                options={states}
+                error={step1Form.formState.errors.state?.message}
+                value={step1Form.watch('state') ?? ''}
+                onChange={(e) => {
+                  step1Form.setValue('state', e.target.value, { shouldValidate: true });
+                  step1Form.setValue('city', '');
+                }}
+              />
+              <Select
+                searchable
+                searchPlaceholder="Search city"
+                label="City"
+                placeholder={citiesLoading ? 'Loading cities...' : 'Select City'}
+                options={cityOptions}
+                error={step1Form.formState.errors.city?.message}
+                value={step1Form.watch('city') ?? ''}
+                onChange={(e) =>
+                  step1Form.setValue('city', e.target.value, { shouldValidate: true })
+                }
+                disabled={!selectedState || citiesLoading}
+              />
+              <Textarea label="Permanent Address *" className="sm:col-span-2 lg:col-span-3" rows={3} error={step1Form.formState.errors.permanentAddress?.message} {...step1Form.register('permanentAddress')} />
             </div>
           </FormSection>
 
@@ -767,7 +836,18 @@ export function CreatePatientModal({
             <div className="grid gap-4 sm:grid-cols-3">
               <Input label="Name" placeholder="Name" error={step1Form.formState.errors.emergencyName?.message} {...step1Form.register('emergencyName')} />
               <Select label="Relation" placeholder="Relation" options={[...RELATION_OPTIONS]} error={step1Form.formState.errors.emergencyRelation?.message} {...step1Form.register('emergencyRelation')} />
-              <Input label="Phone Number" placeholder="Phone Number" error={step1Form.formState.errors.emergencyPhone?.message} {...step1Form.register('emergencyPhone')} />
+              <Input
+                label="Phone Number"
+                placeholder="10-digit mobile number"
+                pattern="[6-9][0-9]{9}"
+                error={step1Form.formState.errors.emergencyPhone?.message}
+                {...bindIndianMobileRegister(
+                  step1Form.register('emergencyPhone'),
+                  () => {
+                    void step1Form.trigger('emergencyPhone');
+                  },
+                )}
+              />
             </div>
           </FormSection>
 

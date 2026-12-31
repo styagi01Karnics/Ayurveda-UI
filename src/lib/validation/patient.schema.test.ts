@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildBookingSteps,
   followUpSchema,
+  normalizeIndianMobileInput,
   patientStep1BookingSchema,
   patientStep3Schema,
 } from '@/lib/validation/patient.schema';
@@ -27,7 +28,18 @@ const validStep1 = {
   registrationDate: futureIsoDate,
   assignedDoctor: 'doc-1',
   appointmentTime: '10:00',
+  permanentAddress: 'Andheri West',
 };
+
+describe('normalizeIndianMobileInput', () => {
+  it('keeps a 10-digit Indian mobile number', () => {
+    expect(normalizeIndianMobileInput('9876543210')).toBe('9876543210');
+  });
+
+  it('strips +91 and non-digits down to 10 digits', () => {
+    expect(normalizeIndianMobileInput('+91 98765 43210')).toBe('9876543210');
+  });
+});
 
 describe('patientStep1BookingSchema', () => {
   it('accepts minimal required personal information', () => {
@@ -48,6 +60,24 @@ describe('patientStep1BookingSchema', () => {
       mobileNumber: '123',
     });
     expect(result.success).toBe(false);
+  });
+
+  it('rejects mobile numbers that are not Indian 10-digit numbers', () => {
+    for (const mobileNumber of ['5876543210', '987654321', '98765432101', '98765abcde']) {
+      const result = patientStep1BookingSchema.safeParse({
+        ...validStep1,
+        mobileNumber,
+      });
+      expect(result.success).toBe(false);
+    }
+  });
+
+  it('accepts a valid Indian 10-digit mobile number', () => {
+    const result = patientStep1BookingSchema.safeParse({
+      ...validStep1,
+      mobileNumber: '6987654321',
+    });
+    expect(result.success).toBe(true);
   });
 
   it('rejects missing assigned doctor', () => {

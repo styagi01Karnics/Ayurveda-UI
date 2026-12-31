@@ -11,21 +11,7 @@ import { TreatmentPatientBreadcrumbs } from '@/components/treatments/TreatmentPa
 import { AsyncStatus } from '@/components/ui/AsyncStatus';
 import { Card } from '@/components/ui/Card';
 import { useAsyncData } from '@/hooks/useAsyncData';
-import {
-  getAppointmentsByPatientId,
-  getMedicalAssessmentByPatientId,
-} from '@/lib/api/appointments';
-import { getInvoices } from '@/lib/api/billing';
-import { getPackagesByPatientId } from '@/lib/api/packages';
-import {
-  mapInvoicesToPatientBilling,
-  mapMedicalAssessmentDtoToUi,
-  mapPatientPackageToBillingMembership,
-  mapPatientToDetail,
-  pickDosha,
-} from '@/lib/api/mappers';
-import { getPatientById } from '@/lib/api/patients';
-import { getTreatmentsByPatientId } from '@/lib/api/treatments';
+import { loadPatientDetail } from '@/lib/api/loadPatientDetail';
 import type { PatientDetailTab } from '@/types/patientDetail';
 
 export function TreatmentPatientDetailPage() {
@@ -36,67 +22,7 @@ export function TreatmentPatientDetailPage() {
   const { data: patient, loading, error, reload } = useAsyncData(
     async () => {
       if (!patientId) return null;
-
-      const [apiPatient, appointments, treatments, medicalAssessment, invoices, packages] =
-        await Promise.all([
-          getPatientById(patientId),
-          getAppointmentsByPatientId(patientId).catch(() => []),
-          getTreatmentsByPatientId(patientId).catch(() => []),
-          getMedicalAssessmentByPatientId(patientId).catch(() => null),
-          getInvoices({ patientId }).catch(() => []),
-          getPackagesByPatientId(patientId).catch(() => []),
-        ]);
-
-      const treatment = treatments[0];
-      const latestAppointment = appointments[0];
-      const medicalUi = mapMedicalAssessmentDtoToUi(
-        medicalAssessment,
-        apiPatient.gender,
-      );
-      const { billing, invoice } = mapInvoicesToPatientBilling(invoices);
-      const packageBilling = packages[0]
-        ? mapPatientPackageToBillingMembership(packages[0])
-        : {};
-
-      return mapPatientToDetail(apiPatient, {
-        dosha: pickDosha(
-          medicalAssessment?.ayurvedicAssessment?.dosha?.name,
-        ),
-        doctor: latestAppointment?.doctorName ?? '—',
-        medicalAssessment: medicalUi,
-        treatmentFollowUp: {
-          treatmentName: treatment?.treatmentPlanName ?? '—',
-          startDate: treatment?.startDate ?? '—',
-          endDate: treatment?.endDate ?? '—',
-          totalSessions: treatment?.totalSessions ?? 0,
-          sessionsCompleted: treatment?.completedSessions ?? 0,
-          remainingSessions: treatment?.remainingSessions ?? 0,
-          assignedTherapist: treatment?.assignedTherapistName ?? '—',
-          nextFollowUp: treatment?.endDate ?? '—',
-          followUpDoctor: latestAppointment?.doctorName ?? '—',
-          reminder: '—',
-          appointmentHistory: appointments.slice(0, 5).map((appt) => ({
-            visitType: (appt.consultationTypes?.[0] ?? 'Consultation')
-              .toString()
-              .toLowerCase()
-              .includes('therapy')
-              ? 'Therapy'
-              : 'Consultation',
-            date:
-              appt.registrationDate ??
-              appt.appointmentDate ??
-              appt.createdAt?.slice(0, 10) ??
-              '—',
-            status: 'Scheduled' as const,
-          })),
-        },
-        billing: { ...billing, ...packageBilling },
-        invoice: {
-          ...invoice,
-          address: apiPatient.address,
-          email: apiPatient.email,
-        },
-      });
+      return loadPatientDetail(patientId);
     },
     null,
     [patientId],

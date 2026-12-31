@@ -114,6 +114,36 @@ function formatDisplayDateTime(date?: string | null, time?: string | null): stri
   return formatDisplayDate(date);
 }
 
+function placeName(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    for (const key of ['name', 'cityName', 'stateName', 'label', 'value', 'city', 'state']) {
+      const nested = record[key];
+      if (typeof nested === 'string' && nested.trim()) return nested.trim();
+    }
+  }
+  return '';
+}
+
+function readPatientPlace(patient: PatientDto, keys: string[]): string {
+  const record = patient as unknown as Record<string, unknown>;
+  for (const key of keys) {
+    const value = placeName(record[key]);
+    if (value) return value;
+  }
+  const nestedAddress = record.address;
+  if (nestedAddress && typeof nestedAddress === 'object') {
+    const address = nestedAddress as Record<string, unknown>;
+    for (const key of keys) {
+      const value = placeName(address[key]);
+      if (value) return value;
+    }
+  }
+  return '';
+}
+
 function normalizeSlotTimeForDisplay(time: string): string {
   if (/^\d{2}:\d{2}:\d{2}$/.test(time)) return time;
   if (/^\d{2}:\d{2}$/.test(time)) return `${time}:00`;
@@ -130,13 +160,49 @@ function splitIsoDateTime(value?: string | null): { date: string; time: string }
   };
 }
 
-function extractConsultationTypeNames(
-  types?: ConsultationTypeRef[] | string[] | null,
+const CONSULTATION_TYPE_KEYS = [
+  'name',
+  'consultationTypeName',
+  'visitTypeName',
+  'label',
+  'type',
+  'visitType',
+  'serviceType',
+  'consultationType',
+] as const;
+
+/** Reads a display name from a string or consultation-type object. */
+export function formatConsultationTypeLabel(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'string' || typeof value === 'number') {
+    const text = String(value).trim();
+    if (!text || text === '[object Object]') return '';
+    return text;
+  }
+  if (Array.isArray(value)) {
+    return value
+      .map((entry) => formatConsultationTypeLabel(entry))
+      .filter(Boolean)
+      .join(' + ');
+  }
+  if (typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    for (const key of CONSULTATION_TYPE_KEYS) {
+      const nested = formatConsultationTypeLabel(record[key]);
+      if (nested) return nested;
+    }
+  }
+  return '';
+}
+
+export function extractConsultationTypeNames(
+  types?: ConsultationTypeRef[] | string[] | unknown,
 ): string[] {
-  if (!types?.length) return [];
-  return types.map((type) =>
-    typeof type === 'string' ? type : type.name,
-  );
+  if (types == null) return [];
+  const list = Array.isArray(types) ? types : [types];
+  return list
+    .map((type) => formatConsultationTypeLabel(type))
+    .filter((name) => Boolean(name.trim()));
 }
 
 function extractConsultationTypeIds(
@@ -274,9 +340,15 @@ export function mapPatientToDetail(
         : summary.doctor,
       therapyDuration: extras?.personalInfo?.therapyDuration ?? '—',
       email: extras?.personalInfo?.email ?? patient.email ?? '',
-      city: extras?.personalInfo?.city ?? patient.city ?? '',
-      state: extras?.personalInfo?.state ?? patient.state ?? '',
-      address: extras?.personalInfo?.address ?? patient.address ?? '',
+      city:
+        extras?.personalInfo?.city ||
+        readPatientPlace(patient, ['city', 'cityName', 'City', 'patientCity']),
+      state:
+        extras?.personalInfo?.state ||
+        readPatientPlace(patient, ['state', 'stateName', 'State', 'patientState']),
+      address:
+        extras?.personalInfo?.address ||
+        (typeof patient.address === 'string' ? patient.address : placeName(patient.address)),
       emergencyName: personName(
         extras?.personalInfo?.emergencyName ?? patient.emergencyContactName ?? '',
         '',
@@ -415,9 +487,9 @@ export function mapAppointmentToRecord(
   //   appointment.consultationTypes ?? appointment.visitType,
   // );
 const visitType =
-  appointment.consultationTypes
-    ?.map(type => typeof type === 'string' ? type : type.name)
-    .join(', ') || appointment.visitType || '';
+  extractConsultationTypeNames(appointment.consultationTypes).join(', ') ||
+  formatConsultationTypeLabel(appointment.visitType) ||
+  '';
     
   const appointmentDate = formatDisplayDateTime(
     appointment.appointmentDate ??
@@ -466,6 +538,37 @@ const visitType =
       isoSchedule?.time ??
       '',
     consultationTypes: extractConsultationTypeIds(appointment.consultationTypes),
+  };
+}
+
+export function mapAppointmentDtoToPatientListItem(
+  appointment: AppointmentDto,
+): PatientAppointmentListItemDto {
+  const patient = appointment.patient;
+  return {
+    bookingId: String(appointment.bookingId ?? appointment.id ?? ''),
+    patientId: String(appointment.patientId ?? patient?.id ?? ''),
+    patientCode: patient?.patientCode,
+    patientDisplayId: patient?.patientDisplayId,
+    patientFullName:
+      appointment.patientName ??
+      appointment.fullName ??
+      patient?.fullName ??
+      '',
+    patientMobileNumber: patient?.mobileNumber,
+    assignedDoctorId: appointment.assignedDoctorId ?? appointment.doctorId,
+    doctorName:
+      appointment.doctorName ??
+      appointment.assignedDoctor?.doctorName ??
+      appointment.assignedDoctor?.name,
+    consultationTypes: appointment.consultationTypes,
+    appointmentDate:
+      appointment.appointmentDate ??
+      appointment.scheduleDate ??
+      appointment.registrationDate,
+    slotTime: appointment.slotTime ?? appointment.scheduleTime,
+    bookingTime: appointment.createdAt,
+    bookingStatus: appointment.bookingStatus ?? appointment.status,
   };
 }
 
@@ -1272,14 +1375,14 @@ export function mapBillingDraftToPatientBilling(
       String(billing.status ?? 'PENDING').toUpperCase() === 'COMPLETED'
         ? 'COMPLETED'
         : 'PENDING',
-    serviceType: first?.serviceType ?? '',
-    serviceFees: first?.serviceFees ?? 0,
+    serviceType: formatConsultationTypeLabel(first?.serviceType),
+    serviceFees: Number(first?.serviceFees) || 0,
     packageType: first?.packageName ?? first?.packageType ?? '',
     packageCharges: first?.packageCharges ?? 0,
     packageMasterId: first?.packageMasterId ?? undefined,
     billingServices: (billing.services ?? []).map((item) => ({
-      serviceType: item.serviceType ?? '',
-      serviceFees: item.serviceFees ?? 0,
+      serviceType: formatConsultationTypeLabel(item.serviceType),
+      serviceFees: Number(item.serviceFees) || 0,
       packageMasterId: item.packageMasterId ?? undefined,
       packageName: item.packageName ?? undefined,
       packageType: item.packageType ?? undefined,
@@ -1541,28 +1644,42 @@ export function mapAppointmentRecordsToCalendarEvents(
   return records.map(mapAppointmentRecordToCalendarEvent);
 }
 
+function asDisplayText(value: unknown, fallback = '—'): string {
+  if (value == null) return fallback;
+  if (typeof value === 'string' || typeof value === 'number') {
+    const text = String(value).trim();
+    return text || fallback;
+  }
+  if (typeof value === 'object' && 'name' in value) {
+    const name = (value as { name?: unknown }).name;
+    if (typeof name === 'string' && name.trim()) return name.trim();
+  }
+  return fallback;
+}
+
 export function mapAppointmentRecordToCalendarDetail(
   record: AppointmentRecord,
 ): CalendarEventDetail {
-  const doctorName = /^dr\.?\s/i.test(record.doctor)
-    ? record.doctor
-    : record.doctor !== '—'
-      ? `Dr. ${record.doctor}`
+  const doctor = asDisplayText(record.doctor);
+  const doctorName = /^dr\.?\s/i.test(doctor)
+    ? doctor
+    : doctor !== '—'
+      ? `Dr. ${doctor}`
       : '—';
 
   return {
-    id: record.id,
+    id: asDisplayText(record.id, 'appointment'),
     title: resolveCalendarEventTitle(record.visitType),
-    appointmentDate: record.appointmentDate,
+    appointmentDate: asDisplayText(record.appointmentDate),
     doctorName: personName(doctorName),
     doctorRole: 'Ayurvedic Physician',
-    patientName: personName(record.patient),
+    patientName: personName(asDisplayText(record.patient, '')),
     patientAge: '—',
     patientGender: '—',
-    visitType: record.visitType,
+    visitType: asDisplayText(record.visitType, 'Consultation'),
     dosha: '—',
     condition: '—',
-    lastVisit: record.dateCreated || '—',
+    lastVisit: asDisplayText(record.dateCreated),
     nextVisit: '—',
   };
 }

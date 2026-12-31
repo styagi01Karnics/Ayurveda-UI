@@ -56,31 +56,11 @@ export const signupSchema = z
 
 export type SignupFormValues = z.infer<typeof signupSchema>;
 
-export const INDIAN_STATES = [
-  'Andhra Pradesh',
-  'Delhi',
-  'Gujarat',
-  'Karnataka',
-  'Maharashtra',
-  'Rajasthan',
-  'Tamil Nadu',
-  'Uttar Pradesh',
-  'Uttarakhand',
-  'West Bengal',
-] as const;
-
-export const CITIES_BY_STATE: Record<string, string[]> = {
-  Maharashtra: ['Mumbai', 'Pune', 'Nagpur'],
-  Karnataka: ['Bengaluru', 'Mysuru', 'Hubli'],
-  Delhi: ['New Delhi', 'South Delhi'],
-  Gujarat: ['Ahmedabad', 'Surat', 'Vadodara'],
-  'Tamil Nadu': ['Chennai', 'Coimbatore', 'Madurai'],
-  'Uttar Pradesh': ['Lucknow', 'Kanpur', 'Noida'],
-  Uttarakhand: ['Pithoragarh'],
-  Rajasthan: ['Jaipur', 'Udaipur', 'Jodhpur'],
-  'West Bengal': ['Kolkata', 'Siliguri', 'Howrah'],
-  'Andhra Pradesh': ['Hyderabad', 'Visakhapatnam', 'Vijayawada'],
-};
+export {
+  citiesForState,
+  fetchCitiesForState,
+  fetchIndianStates,
+} from '@/lib/indianLocations';
 
 export const CLINIC_TYPES = [
   'Ayurvedic Clinic',

@@ -10,6 +10,7 @@ const minimalBooking: CreatePatientValues = {
   consultationTypeIds: ['ct-1'],
   registrationDate: '2026-10-20',
   assignedDoctor: 'doc-1',
+  permanentAddress: 'Andheri West',
   treatmentCategory: '',
   recommendedTherapies: [],
   appointmentTime: '10:00',
@@ -33,10 +34,11 @@ describe('toPatientPayload', () => {
       dateOfBirth: '1990-01-15',
       age: expect.any(Number),
       mobileNumber: '9876543210',
+      address: 'Andheri West',
     });
     expect(payload.emergencyPhoneNumber).toBeUndefined();
     expect(payload.email).toBeUndefined();
-    expect(payload.address).toBeUndefined();
+    expect(payload.address).toBe('Andheri West');
     expect(payload.idProofType).toBeUndefined();
   });
 
