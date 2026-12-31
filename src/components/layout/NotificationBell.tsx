@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, CheckCheck, Trash2 } from 'lucide-react';
+import { resolveLoginDoctorId } from '@/lib/api/doctors';
 import {
   deleteNotification,
   getNotifications,
@@ -8,8 +9,12 @@ import {
   markNotificationRead,
   type NotificationDto,
 } from '@/lib/api/notifications';
+import {
+  notificationQueryForRole,
+  type NotificationAudience,
+} from '@/lib/notificationAudience';
 import { LoadingState } from '@/components/ui/LoadingState';
-import { getStoredUser } from '@/lib/auth';
+import { getStoredUser, isDoctorLogin, isHospitalAdmin } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
 function formatRelativeTime(iso: string): string {
@@ -48,9 +53,11 @@ function typeBadgeClass(type: string): string {
 
 export function NotificationBell() {
   const user = getStoredUser();
-  const userId = user?.id?.trim() || '';
+  const doctorLogin = isDoctorLogin(user);
+  const adminLogin = isHospitalAdmin(user);
+  const loginUserId = user?.id?.trim() || '';
   const userCode = user?.userCode?.trim() || '';
-  const roleId = (user?.tenantRoleId || '').trim();
+  const [doctorId, setDoctorId] = useState(user?.doctorId?.trim() || '');
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<NotificationDto[]>([]);
@@ -58,8 +65,39 @@ export function NotificationBell() {
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (!doctorLogin) {
+      setDoctorId('');
+      return;
+    }
+    const stored = user?.doctorId?.trim();
+    if (stored) {
+      setDoctorId(stored);
+      return;
+    }
+    let cancelled = false;
+    void resolveLoginDoctorId(user?.userCode, user?.email).then((id) => {
+      if (!cancelled) setDoctorId(id?.trim() || '');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [doctorLogin, user?.doctorId, user?.userCode, user?.email]);
+
+  const query = useMemo<NotificationAudience | null>(
+    () =>
+      notificationQueryForRole({
+        isDoctor: doctorLogin,
+        isAdmin: adminLogin,
+        userId: loginUserId,
+        doctorId,
+        userCode,
+      }),
+    [doctorLogin, adminLogin, loginUserId, doctorId, userCode],
+  );
+
   const refresh = useCallback(async () => {
-    if (!userId) {
+    if (!query) {
       setItems([]);
       setUnreadCount(0);
       return;
@@ -68,8 +106,8 @@ export function NotificationBell() {
     setError(null);
     try {
       const [list, count] = await Promise.all([
-        getNotifications({ userId, userCode: userCode || undefined }),
-        getUnreadNotificationCount(userId, undefined, userCode || undefined),
+        getNotifications(query),
+        getUnreadNotificationCount(query),
       ]);
       const sorted = [...list].sort((a, b) => {
         const aTime = Date.parse(a.createdAt) || 0;
@@ -85,7 +123,7 @@ export function NotificationBell() {
     } finally {
       setLoading(false);
     }
-  }, [userId, userCode, roleId]);
+  }, [query]);
 
   useEffect(() => {
     void refresh();
@@ -123,7 +161,11 @@ export function NotificationBell() {
   const handleMarkRead = async (notification: NotificationDto) => {
     if (notification.read) return;
     try {
-      await markNotificationRead(notification.id, userId, roleId || undefined);
+      await markNotificationRead(
+        notification.id,
+        query?.userId,
+        query?.roleId,
+      );
       setItems((prev) =>
         prev.map((item) =>
           item.id === notification.id
@@ -138,9 +180,9 @@ export function NotificationBell() {
   };
 
   const handleMarkAllRead = async () => {
-    if (!userId || unreadCount === 0) return;
+    if (!query || unreadCount === 0) return;
     try {
-      await markAllNotificationsRead(userId, roleId || undefined, userCode);
+      await markAllNotificationsRead(query);
       setItems((prev) =>
         prev.map((item) => ({
           ...item,
@@ -201,7 +243,7 @@ export function NotificationBell() {
             <button
               type="button"
               onClick={() => void handleMarkAllRead()}
-              disabled={!userId || unreadCount === 0}
+              disabled={!query || unreadCount === 0}
               className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-gold hover:bg-gold/10 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <CheckCheck className="h-3.5 w-3.5" />
@@ -210,7 +252,7 @@ export function NotificationBell() {
           </div>
 
           <div className="max-h-80 overflow-y-auto">
-            {!userId ? (
+            {!query ? (
               <p className="px-4 py-8 text-center text-sm text-text-muted">
                 Sign in again to load notifications.
               </p>

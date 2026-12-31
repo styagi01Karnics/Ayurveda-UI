@@ -57,7 +57,7 @@ export interface SendEmailPayload {
 }
 
 export interface NotificationsQuery {
-  userId: string;
+  userId?: string;
   userCode?: string;
   roleId?: string;
   unreadOnly?: boolean;
@@ -69,7 +69,8 @@ export interface UnreadCountDto {
 }
 
 export function getNotifications(query: NotificationsQuery) {
-  const params = new URLSearchParams({ userId: query.userId });
+  const params = new URLSearchParams();
+  if (query.userId) params.set('userId', query.userId);
   if (query.userCode) params.set('userCode', query.userCode);
   if (query.roleId) params.set('roleId', query.roleId);
   if (query.unreadOnly) params.set('unreadOnly', 'true');
@@ -80,13 +81,12 @@ export function getNotifications(query: NotificationsQuery) {
 }
 
 export async function getUnreadNotificationCount(
-  userId: string,
-  roleId?: string,
-  userCode?: string,
+  query: Pick<NotificationsQuery, 'userId' | 'roleId' | 'userCode'>,
 ): Promise<number> {
-  const params = new URLSearchParams({ userId });
-  if (userCode) params.set('userCode', userCode);
-  if (roleId) params.set('roleId', roleId);
+  const params = new URLSearchParams();
+  if (query.userId) params.set('userId', query.userId);
+  if (query.userCode) params.set('userCode', query.userCode);
+  if (query.roleId) params.set('roleId', query.roleId);
   const data = await apiRequest<UnreadCountDto | number>(
     url(`${ep.unreadCount}?${params.toString()}`),
   );
@@ -123,10 +123,13 @@ export function markNotificationRead(id: string, userId?: string, roleId?: strin
   );
 }
 
-export function markAllNotificationsRead(userId: string, roleId?: string, userCode?: string) {
-  const params = new URLSearchParams({ userId });
-  if (userCode) params.set('userCode', userCode);
-  if (roleId) params.set('roleId', roleId);
+export function markAllNotificationsRead(
+  query: Pick<NotificationsQuery, 'userId' | 'roleId' | 'userCode'>,
+) {
+  const params = new URLSearchParams();
+  if (query.userId) params.set('userId', query.userId);
+  if (query.userCode) params.set('userCode', query.userCode);
+  if (query.roleId) params.set('roleId', query.roleId);
   return apiRequest<void>(
     url(`${ep.markAllRead}?${params.toString()}`),
     { method: 'PUT' },

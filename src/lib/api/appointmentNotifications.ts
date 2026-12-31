@@ -42,9 +42,7 @@ export async function notifyDoctorOfNewAppointment(
       return false;
     });
 
-    const recipientUserId = matchedUser?.id;
-    const recipientUserCode = matchedUser?.userCode || doctor?.userCode;
-    if (!recipientUserId && !recipientUserCode) return;
+    const recipientUserCode = doctor?.userCode || matchedUser?.userCode;
 
     const patientName = notice.patientName?.trim() || 'A patient';
     const when = [notice.appointmentDate, formatSlot(notice.slotTime)]
@@ -52,7 +50,7 @@ export async function notifyDoctorOfNewAppointment(
       .join(' ');
 
     await createNotification({
-      recipientUserId,
+      recipientUserId: doctorId,
       recipientUserCode: recipientUserCode || undefined,
       recipientUserName: doctor?.name || doctor?.doctorName || matchedUser?.fullName,
       recipientRole: 'DOCTOR',
