@@ -32,6 +32,17 @@ function normalizeServiceTypeLabel(raw: string): string {
   return 'Consultation';
 }
 
+function appointmentHistoryStatus(
+  appointment: Awaited<ReturnType<typeof getAppointmentsByPatientId>>[number],
+): 'Completed' | 'Cancelled' | 'Scheduled' {
+  const raw = String(appointment.bookingStatus ?? appointment.status ?? '')
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+  if (raw.includes('COMPLETE')) return 'Completed';
+  if (raw.includes('CANCEL')) return 'Cancelled';
+  return 'Scheduled';
+}
+
 function getAppointmentServiceTypes(
   appointment: Awaited<ReturnType<typeof getAppointmentsByPatientId>>[number] | undefined,
 ): string[] {
@@ -192,7 +203,7 @@ export async function loadPatientDetail(
           appt.appointmentDate ??
           appt.createdAt?.slice(0, 10) ??
           '',
-        status: 'Scheduled' as const,
+        status: appointmentHistoryStatus(appt),
         slotTime: appt.slotTime ?? appt.scheduleTime,
       })),
     },
@@ -254,5 +265,8 @@ export async function loadPatientDetail(
       treatment?.treatmentStatus?.toUpperCase() === 'COMPLETED'
         ? 'Discharged'
         : 'Under Treatment',
+    hasCompletedAppointment: appointments.some(
+      (appt) => appointmentHistoryStatus(appt) === 'Completed',
+    ),
   });
 }

@@ -9,6 +9,10 @@ import {
   fetchDocumentFile,
   getDocumentsByPatientId,
 } from '@/lib/api/documents';
+import {
+  getPrescriptionById,
+  getPrescriptionsByPatient,
+} from '@/lib/api/prescriptions';
 import { PatientDetailPage } from '@/pages/PatientDetailPage';
 
 function renderDetail(patientId = '37944397') {
@@ -78,6 +82,45 @@ describe('PatientDetailPage', () => {
     await screen.findByText('Khushi Shroff');
     await user.click(screen.getByText('Billing & Membership'));
     expect(screen.getByText('Billing Details')).toBeInTheDocument();
+  });
+
+  it('shows download prescription for a completed appointment', async () => {
+    vi.mocked(getPrescriptionsByPatient).mockResolvedValueOnce([
+      {
+        id: 'rx-1',
+        patientId: '37944397',
+        appointmentBookingId: 'ap-2',
+        diagnosis: 'Migraine',
+        medicines: [],
+      },
+    ]);
+    const user = userEvent.setup();
+    renderDetail();
+    await screen.findByText('Khushi Shroff');
+    await user.click(screen.getByText('Billing & Membership'));
+    expect(
+      screen.getByRole('button', { name: 'Download Prescription' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Download Bill' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Download Prescription' }));
+    expect(getPrescriptionsByPatient).toHaveBeenCalledWith('37944397');
+    expect(await screen.findByText('Rx')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
+    expect(getPrescriptionById).toHaveBeenCalledWith('rx-1');
+  });
+
+  it('shows download prescription on completed appointment history', async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    await screen.findByText('Khushi Shroff');
+    await user.click(screen.getByText('Treatment & Follow Up'));
+    expect(screen.getAllByText('Completed').length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole('button', { name: 'Download Prescription' }).length,
+    ).toBeGreaterThan(0);
   });
 
   it('shows consultation type names instead of object values on billing', async () => {

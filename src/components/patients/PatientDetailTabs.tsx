@@ -325,7 +325,15 @@ function fallbackAppointmentEvent(
   );
 }
 
-export function TreatmentFollowUpTab({ patient }: { patient: PatientDetail }) {
+export function TreatmentFollowUpTab({
+  patient,
+  onDownloadPrescription,
+}: {
+  patient: PatientDetail;
+  onDownloadPrescription?: (
+    row: PatientTreatmentFollowUp['appointmentHistory'][number],
+  ) => void;
+}) {
   const t = patient.treatmentFollowUp;
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [eventDetailLoading, setEventDetailLoading] = useState(false);
@@ -447,13 +455,24 @@ export function TreatmentFollowUpTab({ patient }: { patient: PatientDetail }) {
                     )}
                   </td>
                   <td className="py-3">
-                    <button
-                      type="button"
-                      className="text-sm font-medium text-gold underline"
-                      onClick={() => void openAppointment(row, i)}
-                    >
-                      View
-                    </button>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        className="text-sm font-medium text-gold underline"
+                        onClick={() => void openAppointment(row, i)}
+                      >
+                        View
+                      </button>
+                      {row.status === 'Completed' && onDownloadPrescription ? (
+                        <button
+                          type="button"
+                          className="text-sm font-medium text-gold underline"
+                          onClick={() => onDownloadPrescription(row)}
+                        >
+                          Download Prescription
+                        </button>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -478,26 +497,40 @@ export function TreatmentFollowUpTab({ patient }: { patient: PatientDetail }) {
 export function BillingMembershipTab({
   patient,
   onDownloadBill,
+  onDownloadPrescription,
 }: {
   patient: PatientDetail;
   onDownloadBill?: () => void;
+  onDownloadPrescription?: () => void;
 }) {
   const b = patient.billing;
 
   return (
     <div className="space-y-4">
-      {onDownloadBill && (
-        <div className="flex justify-end">
-          <Button
-            variant="outline"
-            className="gap-2"
-            onClick={onDownloadBill}
-          >
-            <AppIcon src={assets.icons.download} className="h-4 w-4" />
-            Download Bill
-          </Button>
+      {onDownloadBill || onDownloadPrescription ? (
+        <div className="flex flex-wrap justify-end gap-2">
+          {onDownloadPrescription ? (
+            <Button
+              variant="outline"
+              className="gap-2"
+              onClick={onDownloadPrescription}
+            >
+              <AppIcon src={assets.icons.download} className="h-4 w-4" />
+              Download Prescription
+            </Button>
+          ) : null}
+          {onDownloadBill ? (
+            <Button
+              variant="outline"
+              className="gap-2"
+              onClick={onDownloadBill}
+            >
+              <AppIcon src={assets.icons.download} className="h-4 w-4" />
+              Download Bill
+            </Button>
+          ) : null}
         </div>
-      )}
+      ) : null}
       <SectionBlock title="Billing & Membership">
         <InfoGrid
           items={[
